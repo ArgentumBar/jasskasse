@@ -411,7 +411,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.4.1";let NEW_VERSION=null;
+const APP_VERSION="2.4.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1487,7 +1487,12 @@ addEventListener("scroll",()=>$("#top").classList.toggle("scrolled",scrollY>30),
 window._jk={stats,balances,S:()=>S,calc:(...a)=>calcSheet(...a)};
 if(sandboxed&&!store.get(LSCFG)){const tb=document.getElementById("testBanner");if(tb)tb.hidden=false;}
 render();initFirebase();
-try{if("serviceWorker" in navigator&&!sandboxed)navigator.serviceWorker.register("sw.js");}catch(e){}
+try{if("serviceWorker" in navigator&&!sandboxed){
+  // neue Version übernimmt -> einmal neu laden, damit sofort die neue App läuft
+  const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload();}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update().catch(()=>{});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{});});}).catch(()=>{});}}catch(e){}
 (()=>{const ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua),android=/android/i.test(ua),sa=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
   if(sa||sandboxed||store.get("jaka_hint"))return;
   const show=(html,onInstall)=>{const d=document.createElement("div");d.className="install";d.innerHTML=html+'<button class="x" aria-label="Schliessen">×</button>';
