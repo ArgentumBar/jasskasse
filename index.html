@@ -167,6 +167,7 @@ button.row:active{background:var(--card2)}
   background:repeating-linear-gradient(100deg,#8a5a2b 0 10px,#9c6a37 10px 16px,#7a4d22 16px 26px);box-shadow:0 4px 12px rgba(90,50,10,.25)}
 .holzhead span{font-weight:800;font-size:15px;letter-spacing:.5px;text-transform:uppercase}.holzhead small{opacity:.85;font-size:12px}
 .holzgrp{border:1.5px solid rgba(138,90,43,.35)}
+.ainote{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;margin:0 0 6px}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .pth{position:relative;border:0;padding:0;aspect-ratio:1;background:var(--card2);border-radius:6px;overflow:hidden}
 .pth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -394,8 +395,12 @@ async function initFirebase(){
     const app=await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`);
     const fs=await import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`);
     const au=await import(`https://www.gstatic.com/firebasejs/${v}/firebase-auth.js`);
-    const a=app.initializeApp(cfg);const db=fs.getFirestore(a);const auth=au.getAuth(a);
-    AUTH={au,auth,fs,db};
+    const a=app.initializeApp(cfg);
+    // App Check schützt die KI-Erkennung (Firebase AI Logic) vor Missbrauch
+    if(APPCHECK_KEY){try{const ac=await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app-check.js`);
+      ac.initializeAppCheck(a,{provider:new ac.ReCaptchaEnterpriseProvider(APPCHECK_KEY),isTokenAutoRefreshEnabled:true});}catch(e){console.warn("AppCheck",e);}}
+    const db=fs.getFirestore(a);const auth=au.getAuth(a);
+    AUTH={au,auth,fs,db,app:a,v};
     // Login mit E-Mail + Club-Passwort. Ohne Login nur der Anmeldebildschirm.
     const user=await new Promise(res=>{const un=au.onAuthStateChanged(auth,u=>{un();res(u);});});
     if(!user||user.isAnonymous){if(user)await au.signOut(auth).catch(()=>{});showLogin();setSync(false,"Abgemeldet");return;}
@@ -606,7 +611,7 @@ more(){
     <button class="row" data-act="json"><span class="g t" style="color:var(--tint)">Backup erstellen</span></button>
     <button class="row" data-act="reset"><span class="g t" style="color:var(--red)">Auf Stand Google Sheet zurücksetzen</span></button>
   </div>
-  <p class="gf" style="text-align:center;margin-top:24px">Jassclub² Alpäbuebe · seit 2004<br>Jasskasse Beta 1.7</p>`;
+  <p class="gf" style="text-align:center;margin-top:24px">Jassclub² Alpäbuebe · seit 2004<br>Jasskasse Beta 1.8</p>`;
 }};
 
 /* ============ Sheets & Dialoge ============ */
@@ -1107,6 +1112,43 @@ function icloudSettings(){requirePin(()=>{const ic=S.config.icloud||{res:"",act:
       4. Link hier einfügen und sichern.</div>
     <p class="gf">Den Link sehen alle in der App. Ansehen geht für alle, auch auf Android im Browser. Fotos hinzufügen geht nur mit Apple-Geräten und Einladung. Die Fotos bleiben in deiner iCloud und belegen dort deinen Speicher.</p>`});});}
 
+
+/* ============ KI: Kreidetafel automatisch lesen (Firebase AI Logic / Gemini) ============ */
+const APPCHECK_KEY="";
+const AI_MODELS=["gemini-3.8-flash","gemini-3.6-flash"];
+const AI_ALIAS={mitch:"mitch",hatsch:"mitch",badolio:"badolio",oli:"badolio",zahner:"zahner",fablis:"zahner",fabli:"zahner",cler:"cler","c-ler":"cler",kenny:"kenny",stivo:"stivo",fare:"fare",dave:"dave",lui:"lui"};
+const AI_PROMPT=`Du liest ein Foto einer Kreidetafel (Jasstafel) des Jassclubs. Aufbau: Jede Zeile ist ein Spieler (Name links),
+jede Spalte ist eine Runde. In den Feldern stehen Striche als Zahl, ein Strich "–" (= 0), das Durchschnittszeichen "Ø"
+(= zahlt den Schnitt der Runde) oder nichts (= nicht dabei). Rechts steht oft der Betrag in CHF pro Spieler, unten evtl. ein Total.
+Mögliche Namen: Hatsch, Mitch, Kenny, Stivo, C-ler, Fare, Dave, Fablis, Zahner, Oli, Badolio, Lui, oder Gäste.
+Gib NUR JSON zurück, genau in dieser Form:
+{"datum":"YYYY-MM-DD oder leer","ort":"falls auf der Tafel, sonst leer","runden":Anzahl,
+ "spieler":[{"name":"wie geschrieben","felder":["3","–","Ø",""],"chf":"Zahl oder leer"}],"total":"Zahl oder leer","unsicher":"kurze Notiz, was schwer lesbar war"}
+Regeln: "felder" hat für jeden Spieler genau "runden" Einträge, von links nach rechts. Erfinde nichts: Unlesbares als "" und in "unsicher" erwähnen.`;
+async function aiReadTafel(dataUrl){
+  if(!AUTH||!AUTH.app)throw new Error("offline");
+  const ai=await import(`https://www.gstatic.com/firebasejs/${AUTH.v}/firebase-ai.js`);
+  const inst=ai.getAI(AUTH.app,{backend:new ai.GoogleAIBackend()});
+  const m=/^data:([^;]+);base64,(.*)$/.exec(dataUrl);if(!m)throw new Error("Bildformat");
+  let last;
+  for(const name of AI_MODELS){try{
+    const model=ai.getGenerativeModel(inst,{model:name,generationConfig:{responseMimeType:"application/json",temperature:0}});
+    const r=await model.generateContent([AI_PROMPT,{inlineData:{mimeType:m[1],data:m[2]}}]);
+    const txt=r.response.text().replace(/^```json|```$/g,"").trim();return JSON.parse(txt);
+  }catch(e){last=e;if(!/not found|404|unsupported|no longer/i.test(String(e)))break;}}
+  throw last;}
+function aiApply(sh,j){
+  const R=Math.max(1,Math.min(12,parseInt(j.runden)||Math.max(1,...(j.spieler||[]).map(p=>(p.felder||[]).length))));
+  sh.rounds=R;sh.rows.forEach(r=>{r.c=Array(R).fill("");r.w="";});
+  let n=0;(j.spieler||[]).forEach(p=>{const key=String(p.name||"").toLowerCase().replace(/[^a-zäöü-]/g,"");
+    const id=AI_ALIAS[key]||Object.keys(AI_ALIAS).find(k=>k.length>3&&key.startsWith(k.slice(0,4)))&&AI_ALIAS[Object.keys(AI_ALIAS).find(k=>k.length>3&&key.startsWith(k.slice(0,4)))];
+    let row=id?sh.rows.find(r=>r.id===id):null;
+    if(!row){row={id:null,name:p.name||("Gast "+(sh.rows.filter(r=>!r.id).length+1)),c:Array(R).fill(""),w:""};sh.rows.push(row);}
+    row.c=Array.from({length:R},(_,i)=>normCell((p.felder||[])[i]));row.w=String(p.chf??"").replace(",",".").replace(/[^\d.]/g,"");n++;});
+  sh.wt=String(j.total??"").replace(",",".").replace(/[^\d.]/g,"");
+  if(/^\d{4}-\d{2}-\d{2}$/.test(j.datum||""))sh.date=j.datum;if(j.ort&&!sh.place)sh.place=String(j.ort).slice(0,40);
+  return n;}
+
 /* ============ Resultat aus Foto erfassen ============ */
 // Tafel-Logik Jassclub²: Zeile = Spieler, Spalte = Runde. Zahl = Striche, "–" = 0 Striche, "Ø" = zahlt den Schnitt
 // der Runde (Durchschnitt aller mit Zahl oder "–"), leer = nicht dabei. 1 Strich = CHF 2 (Tafel-Strichpreis).
@@ -1121,10 +1163,10 @@ const normCell=v=>{v=String(v||"").trim();if(!v)return "";if(/^(ø|o|0\/|\/|d|av
 async function resultSheet(photoId,localSrc){
   const rows=S.members.filter(m=>m.active||m.id==="cler").map(m=>({id:m.id,name:m.name,c:["",""],w:""}));
   const sh={rounds:2,rows,wt:"",date:today(),place:"",photo:photoId||null};
-  let imgSrc=localSrc||"";if(!imgSrc&&photoId){const meta=(photoCache.res||[]).find(p=>p.id===photoId);imgSrc=meta?meta.thumb:"";}
+  let imgSrc=localSrc||"",aiBusy=false,aiNote="",aiDone=false;if(!imgSrc&&photoId){const meta=(photoCache.res||[]).find(p=>p.id===photoId);imgSrc=meta?meta.thumb:"";}
   const draw=()=>{const c=calcSheet(sh);const sc=$("#sheet .bd")?.scrollTop||0;
     const d=sheet({title:"Resultat erfassen",right:"Freigeben",onRight:()=>approve(sh),body:`
-      ${imgSrc?`<div class="rimg"><img id="rImg" src="${imgSrc}" alt="Tafel-Foto"></div><p class="gf" style="text-align:center;margin:4px 0 8px">Tippe aufs Foto zum Vergrössern</p>`:`<button class="btn" data-rphoto style="margin-top:6px">📷 Tafel-Foto dazunehmen</button>`}
+      ${imgSrc?`<div class="rimg"><img id="rImg" src="${imgSrc}" alt="Tafel-Foto"></div><p class="gf" style="text-align:center;margin:4px 0 8px">Tippe aufs Foto zum Vergrössern</p><button class="btn p" data-ai style="margin:0 0 6px">${aiBusy?"⏳ Lese die Tafel …":"✨ Tafel automatisch lesen"}</button>${aiNote?`<div class="ainote">${esc(aiNote)}</div>`:""}`:`<button class="btn" data-rphoto style="margin-top:6px">📷 Tafel-Foto dazunehmen</button>`}
       <div class="grp" style="margin-top:8px">
         <label class="row"><span class="t">Datum</span><input class="in" type="date" data-f="date" value="${sh.date}"></label>
         <label class="row"><span class="t">Ort</span><input class="in" data-f="place" value="${esc(sh.place)}" placeholder="z.B. Gartenhaus"></label></div>
@@ -1157,11 +1199,20 @@ async function resultSheet(photoId,localSrc){
       const nx=bd.querySelector(`.cell[data-i="${+focus.dataset.i+1}"][data-r="${focus.dataset.r}"]`);if(nx)nx.focus();};});
     bd.querySelectorAll("[data-rr]").forEach(b=>b.onclick=()=>{if(b.dataset.rr==="+"){sh.rounds++;sh.rows.forEach(r=>r.c.push(""));}else if(sh.rounds>1){sh.rounds--;sh.rows.forEach(r=>r.c.pop());}draw();});
     bd.querySelector("[data-guest]").onclick=()=>{const name="Gast "+(sh.rows.filter(r=>!r.id).length+1);sh.rows.push({id:null,name,c:Array(sh.rounds).fill(""),w:""});draw();};
+    const ab=bd.querySelector("[data-ai]");if(ab)ab.onclick=()=>runAI();
     const im=bd.querySelector("#rImg");if(im)im.onclick=()=>{const v=document.createElement("div");v.className="viewer";v.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>Tafel-Foto</span><span></span></div><div class="vimg"><img src="${im.src}"></div>`;v.querySelector("[data-x]").onclick=()=>v.remove();document.body.appendChild(v);};
-    const rp=bd.querySelector("[data-rphoto]");if(rp)rp.onclick=()=>pickFiles(false,files=>needName(async()=>{const p=await compress(files[0]);imgSrc=p.full;draw();if(online()){const ids=await uploadPhotos(files,"res");if(ids[0])sh.photo=ids[0];}}));
+    const rp=bd.querySelector("[data-rphoto]");if(rp)rp.onclick=()=>pickFiles(false,files=>needName(async()=>{const p=await compress(files[0]);imgSrc=p.full;draw();runAI();if(online()){const ids=await uploadPhotos(files,"res");if(ids[0])sh.photo=ids[0];}}));
   };
+  async function runAI(){if(aiBusy||!imgSrc)return;if(!online()){toast("Automatisch lesen geht nur online");return;}
+    aiBusy=true;aiNote="";draw();
+    try{const j=await aiReadTafel(imgSrc);const n=aiApply(sh,j);aiDone=true;
+      aiNote=n?`✨ ${n} Spieler erkannt. Bitte jedes Feld mit dem Foto vergleichen, bevor du freigibst.${j.unsicher?" Unsicher: "+j.unsicher:""}`:"Auf dem Foto wurden keine Spieler erkannt. Bitte von Hand eintragen.";}
+    catch(e){const s=String(e&&(e.message||e));console.warn("AI",e);
+      aiNote=/app.?check|attestation|401|403|PERMISSION|unauth/i.test(s)?"Automatisch lesen ist noch nicht fertig eingerichtet (App Check fehlt). Bitte vorerst von Hand eintragen.":/quota|429|RESOURCE_EXHAUSTED/i.test(s)?"Das Gratis-Kontingent ist gerade aufgebraucht. Später nochmals versuchen oder von Hand eintragen.":"Das Foto konnte nicht gelesen werden. Bitte von Hand eintragen.";}
+    aiBusy=false;draw();}
   draw();
   if(photoId&&online()){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",photoId));if(s.exists()){imgSrc=s.data().data;const im=$("#rImg");if(im)im.src=imgSrc;}}catch(e){}}
+  if(imgSrc&&online()&&!aiDone)runAI();
 }
 function approve(sh){
   const c=calcSheet(sh);if(!sh.place.trim()){toast("Bitte Ort eingeben");return;}
