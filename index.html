@@ -1115,7 +1115,7 @@ function icloudSettings(){requirePin(()=>{const ic=S.config.icloud||{res:"",act:
 
 /* ============ KI: Kreidetafel automatisch lesen (Firebase AI Logic / Gemini) ============ */
 const APPCHECK_KEY="6LeqUU4uAAAAAJ3lMqltqC2A1hEvcmH90ywxlKrY"; // öffentlicher reCAPTCHA-Websiteschlüssel (kein Geheimnis)
-const AI_MODELS=["gemini-3.8-flash","gemini-3.6-flash"];
+const AI_MODELS=["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash"]; // schnellstes zuerst; die anderen nur als Ersatz
 const AI_ALIAS={mitch:"mitch",hatsch:"mitch",badolio:"badolio",oli:"badolio",zahner:"zahner",fablis:"zahner",fabli:"zahner",cler:"cler","c-ler":"cler",kenny:"kenny",stivo:"stivo",fare:"fare",dave:"dave",lui:"lui"};
 const AI_PROMPT=`Du liest ein Foto einer Kreidetafel (Jasstafel) des Jassclubs. Aufbau: Jede Zeile ist ein Spieler (Name links),
 jede Spalte ist eine Runde. In den Feldern stehen die Striche meist als Strichliste: senkrechte Striche, je 4 mit einem
@@ -1127,7 +1127,8 @@ Mögliche Namen: Hatsch, Mitch, Kenny, Stivo, C-ler, Fare, Dave, Fablis, Zahner,
 Gib NUR JSON zurück, genau in dieser Form:
 {"datum":"YYYY-MM-DD oder leer","ort":"falls auf der Tafel, sonst leer","runden":Anzahl,
  "spieler":[{"name":"wie geschrieben","felder":["3","–","Ø",""],"chf":"Zahl oder leer"}],"total":"Zahl oder leer","unsicher":"kurze Notiz, was schwer lesbar war"}
-Regeln: "felder" hat für jeden Spieler genau "runden" Einträge, von links nach rechts. Erfinde nichts: Unlesbares als "" und in "unsicher" erwähnen.`;
+Regeln: "felder" hat für jeden Spieler genau "runden" Einträge, von links nach rechts. Erfinde nichts: Unlesbares als "" und in "unsicher" erwähnen.
+Kontrolle: 1 Strich = CHF 2. Wenn ein Spieler nur Zahlen/Striche hat, muss CHF = Summe der Striche × 2 sein. Passt es nicht, zähle die Striche dieses Spielers nochmals genau nach.`;
 async function aiReadTafel(dataUrl){
   if(!AUTH||!AUTH.app)throw new Error("offline");
   const ai=await import(`https://www.gstatic.com/firebasejs/${AUTH.v}/firebase-ai.js`);
@@ -1136,9 +1137,9 @@ async function aiReadTafel(dataUrl){
   let last;
   for(const name of AI_MODELS){try{
     const model=ai.getGenerativeModel(inst,{model:name,generationConfig:{responseMimeType:"application/json",temperature:0}});
-    const r=await model.generateContent([AI_PROMPT,{inlineData:{mimeType:m[1],data:m[2]}}]);
+    const r=await Promise.race([model.generateContent([AI_PROMPT,{inlineData:{mimeType:m[1],data:m[2]}}]),new Promise((_,x)=>setTimeout(()=>x(new Error("timeout")),30000))]);
     const txt=r.response.text().replace(/^```json|```$/g,"").trim();return JSON.parse(txt);
-  }catch(e){last=e;if(!/not found|404|unsupported|no longer/i.test(String(e)))break;}}
+  }catch(e){last=e;if(!/not found|404|unsupported|no longer|429|overload|timeout|503|unavailable/i.test(String(e)))break;}}
   throw last;}
 function aiApply(sh,j){
   const R=Math.max(1,Math.min(12,parseInt(j.runden)||Math.max(1,...(j.spieler||[]).map(p=>(p.felder||[]).length))));
