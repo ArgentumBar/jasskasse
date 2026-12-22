@@ -1121,12 +1121,12 @@ const AI_PROMPT=`Du liest ein Foto einer Kreidetafel (Jasstafel) des Jassclubs. 
 jede Spalte ist eine Runde. In den Feldern stehen die Striche meist als Strichliste: senkrechte Striche, je 4 mit einem
 Querstrich ergeben ein Bündel von 5 (also IIII mit Querstrich = 5, III = 3). Zähle sie genau und gib die Anzahl als Zahl an.
 Manchmal steht direkt eine Zahl. Ein einzelner waagrechter Strich "–" bedeutet 0, das Durchschnittszeichen "Ø" (Kreis mit
-Schrägstrich) heisst: zahlt den Schnitt der Runde. Leer = nicht dabei. Symbole wie Herzen oder Sterne bei Gästen ignorieren (= leer).
+Schrägstrich) heisst: zahlt den Schnitt der Runde. Leer = nicht dabei. Ein Herz (♡) in einer Zeile bedeutet: verstorbenes Mitglied, das zu Ehren auf der Tafel steht. Diese Zeile setzt du mit "gedenken":true und leeren Feldern; sie zählt nirgends mit.
 Rechts steht oft der Betrag in CHF pro Spieler (z.B. "10.-" = 10), unten evtl. ein Total und Datum/Ort (z.B. "5. Juli @ Gartenhaus").
 Mögliche Namen: Hatsch, Mitch, Kenny, Stivo, C-ler, Fare, Dave, Fablis, Zahner, Oli, Badolio, Lui, oder Gäste.
 Gib NUR JSON zurück, genau in dieser Form:
 {"datum":"YYYY-MM-DD oder leer","ort":"falls auf der Tafel, sonst leer","runden":Anzahl,
- "spieler":[{"name":"wie geschrieben","felder":["3","–","Ø",""],"chf":"Zahl oder leer"}],"total":"Zahl oder leer","unsicher":"kurze Notiz, was schwer lesbar war"}
+ "spieler":[{"name":"wie geschrieben","felder":["3","–","Ø",""],"chf":"Zahl oder leer","gedenken":false}],"total":"Zahl oder leer","unsicher":"kurze Notiz, was schwer lesbar war"}
 Regeln: "felder" hat für jeden Spieler genau "runden" Einträge, von links nach rechts. Erfinde nichts: Unlesbares als "" und in "unsicher" erwähnen.
 Kontrolle: 1 Strich = CHF 2. Wenn ein Spieler nur Zahlen/Striche hat, muss CHF = Summe der Striche × 2 sein. Passt es nicht, zähle die Striche dieses Spielers nochmals genau nach.`;
 async function aiReadTafel(dataUrl){
@@ -1144,7 +1144,10 @@ async function aiReadTafel(dataUrl){
 function aiApply(sh,j){
   const R=Math.max(1,Math.min(12,parseInt(j.runden)||Math.max(1,...(j.spieler||[]).map(p=>(p.felder||[]).length))));
   sh.rounds=R;sh.rows.forEach(r=>{r.c=Array(R).fill("");r.w="";});
-  let n=0;(j.spieler||[]).forEach(p=>{const key=String(p.name||"").toLowerCase().replace(/[^a-zäöü-]/g,"");
+  let n=0;sh.gedenken=[];(j.spieler||[]).forEach(p=>{
+    // ♡ = verstorbenes Mitglied, zu Ehren auf der Tafel: Zeile komplett ignorieren
+    if(p.gedenken===true||(p.felder||[]).some(f=>/♡|❤|herz/i.test(String(f)))){sh.gedenken.push(String(p.name||"").trim());return;}
+    const key=String(p.name||"").toLowerCase().replace(/[^a-zäöü-]/g,"");
     const id=AI_ALIAS[key]||Object.keys(AI_ALIAS).find(k=>k.length>3&&key.startsWith(k.slice(0,4)))&&AI_ALIAS[Object.keys(AI_ALIAS).find(k=>k.length>3&&key.startsWith(k.slice(0,4)))];
     let row=id?sh.rows.find(r=>r.id===id):null;
     if(!row){row={id:null,name:p.name||("Gast "+(sh.rows.filter(r=>!r.id).length+1)),c:Array(R).fill(""),w:""};sh.rows.push(row);}
@@ -1184,7 +1187,7 @@ async function resultSheet(photoId,localSrc){
         <tfoot><tr><td>Total</td>${Array.from({length:sh.rounds},()=>"<td></td>").join("")}<td><input class="cell w" data-wt value="${esc(sh.wt)}" inputmode="decimal" placeholder="–"></td><td class="num cc" data-tot>${fmt(c.total)}</td></tr></tfoot></table></div>
       <div class="tools" style="margin-top:8px"><button data-rr="+">+ Runde</button><button data-rr="-" ${sh.rounds<2?"disabled":""}>− Runde</button><button data-guest>+ Gast</button></div>
       <div id="rwarn">${c.warn?`<div class="warnbox">⚠️ <b>Abweichung:</b> ${c.out.map((o,i)=>o.warn?`${esc(sh.rows[i].name)}: Tafel ${fmt(o.written)} / berechnet ${fmt(o.chf)}`:null).filter(Boolean).join(" · ")}${sh.wt!==""&&Math.abs(+sh.wt-c.total)>0.04?` · Total: Tafel ${fmt(+sh.wt)} / berechnet ${fmt(c.total)}`:""}<br><span class="s">Bitte Striche prüfen. Freigeben geht trotzdem, es zählt der berechnete Betrag.</span></div>`:""}</div>
-      <p class="gf">1 Strich = CHF ${fmt(c.price)}. Ø zahlt den Durchschnitt der Runde (alle mit Zahl oder –). Gäste zählen für den Schnitt, werden aber nicht der Kasse belastet.</p>`});
+      <p class="gf">1 Strich = CHF ${fmt(c.price)}. Ø zahlt den Durchschnitt der Runde (alle mit Zahl oder –). Gäste zählen für den Schnitt, werden aber nicht der Kasse belastet. Zeilen mit ♡ (verstorbene Mitglieder, in Gedenken) zählen nicht.</p>`});
     const bd=d.querySelector(".bd");bd.scrollTop=sc;let focus=null;
     bd.querySelectorAll("[data-f]").forEach(x=>x.oninput=()=>{sh[x.dataset.f]=x.value;});
     // Ergebnisse live nachrechnen, ohne die Tabelle neu aufzubauen (Fokus bleibt beim Tippen erhalten)
@@ -1210,7 +1213,7 @@ async function resultSheet(photoId,localSrc){
   async function runAI(){if(aiBusy||!imgSrc)return;if(!online()){toast("Automatisch lesen geht nur online");return;}
     aiBusy=true;aiNote="";draw();
     try{const j=await aiReadTafel(imgSrc);const n=aiApply(sh,j);aiDone=true;
-      aiNote=n?`✨ ${n} Spieler erkannt. Bitte jedes Feld mit dem Foto vergleichen, bevor du freigibst.${j.unsicher?" Unsicher: "+j.unsicher:""}`:"Auf dem Foto wurden keine Spieler erkannt. Bitte von Hand eintragen.";}
+      aiNote=n?`✨ ${n} Spieler erkannt. Bitte jedes Feld mit dem Foto vergleichen, bevor du freigibst.${sh.gedenken&&sh.gedenken.length?" ♡ In Gedenken, nicht gezählt: "+sh.gedenken.join(", ")+".":""}${j.unsicher?" Unsicher: "+j.unsicher:""}`:"Auf dem Foto wurden keine Spieler erkannt. Bitte von Hand eintragen.";}
     catch(e){const s=String(e&&(e.message||e));console.warn("AI",e);
       aiNote=/app.?check|attestation|401|403|PERMISSION|unauth/i.test(s)?"Automatisch lesen ist noch nicht fertig eingerichtet (App Check fehlt). Bitte vorerst von Hand eintragen.":/quota|429|RESOURCE_EXHAUSTED/i.test(s)?"Das Gratis-Kontingent ist gerade aufgebraucht. Später nochmals versuchen oder von Hand eintragen.":"Das Foto konnte nicht gelesen werden. Bitte von Hand eintragen.";}
     aiBusy=false;draw();}
