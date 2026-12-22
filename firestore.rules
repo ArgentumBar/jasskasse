@@ -25,6 +25,12 @@ service cloud.firestore {
         && request.resource.data.t is string && request.resource.data.t.size() <= 2000
         && request.resource.data.u is string && request.resource.data.u.size() <= 24;
     }
+    // Historie der Z-Tafel: alle lesen und neue Abbilder anlegen, löschen nur Admins
+    match /tafelhist/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.data is string && request.resource.data.data.size() <= 20000;
+      allow delete: if isAdmin();
+    }
     match /photos_res/{id} { allow read, write: if signedIn(); }
     match /photos_act/{id} { allow read, write: if signedIn(); }
     match /photofull/{id} { allow read, write: if signedIn(); }

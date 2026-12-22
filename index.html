@@ -190,6 +190,8 @@ button.row:active{background:var(--card2)}
 .ttabs{margin-bottom:12px}
 .empty-st{text-align:center;padding:26px 16px;background:var(--card);border-radius:16px;color:var(--ink2)}
 .empty-st .suitrow{justify-content:center;margin-bottom:10px}.empty-st p{margin:0 0 14px;line-height:1.45}.empty-st b{color:var(--ink)}
+.hround{flex:none;width:38px;height:38px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--ink2);margin-right:12px}
+.slate.hist{pointer-events:none}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .pth{position:relative;border:0;padding:0;aspect-ratio:1;background:var(--card2);border-radius:6px;overflow:hidden}
 .pth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -826,7 +828,7 @@ function tafel(){
   const tf=S.tafel;if(tf.strichPreis==null)tf.strichPreis=2;if(tf.berg===undefined)tf.berg=null;if(tf.sieg===undefined)tf.sieg=null;
   tf.teams.forEach(t=>{t.players??=[];t.konter??=0;});return tf;}
 const tTotal=t=>t.h*100+t.f*50+t.z*20+t.rest;
-let erase=false,undoStack=[],tisch=!!store.get("jaka_tisch"),tafelTab=store.get("jaka_ttab")==="st"?"st":"z";
+let erase=false,undoStack=[],tisch=!!store.get("jaka_tisch"),tafelTab=["st","hi"].includes(store.get("jaka_ttab"))?store.get("jaka_ttab"):"z";
 function snap(){undoStack.push(JSON.stringify(tafel()));if(undoStack.length>80)undoStack.shift();}
 function checkMilestones(){const tf=tafel(),berg=tf.target/2;
   // wer zuerst über Berg bzw. Ziel ist (bleibt gesetzt, ausser es wird darunter korrigiert)
@@ -890,7 +892,8 @@ function settle(){const tf=tafel(),p=tf.strichPreis;
 function drawTafel(){
   const tf=tafel();const st=settle();const hasPlayers=tf.teams.every(t=>t.players.length);
   const nR=tf.sheet?tf.sheet.rounds:0;
-  const tabs=`<div class="seg ttabs"><button data-ttab="z" class="${tafelTab==="z"?"on":""}">Z-Tafel</button><button data-ttab="st" class="${tafelTab==="st"?"on":""}">Stände${nR?` · ${nR}`:""}</button></div>`;
+  const tabs=`<div class="seg ttabs"><button data-ttab="z" class="${tafelTab==="z"?"on":""}">Z-Tafel</button><button data-ttab="st" class="${tafelTab==="st"?"on":""}">Stände${nR?` · ${nR}`:""}</button><button data-ttab="hi" class="${tafelTab==="hi"?"on":""}">Historie</button></div>`;
+  if(tafelTab==="hi"){watchHist();return `<h1 class="lt">Jasstafel</h1>${suitRow(24)}<p class="lsub">Abbild jeder übernommenen Z-Tafel</p>${tabs}${drawHist()}`;}
   if(tafelTab==="st")return `<h1 class="lt">Jasstafel</h1>${suitRow(24)}<p class="lsub">Stände des Abends · eine Spalte pro Runde</p>${tabs}${drawStaende()}`;
   const kn=tf.knecht&&byId(tf.knecht)?tf.knecht:null;
   return `<h1 class="lt">Jasstafel</h1>${suitRow(24)}<p class="lsub">Schieber · tippe aufs Z, um Striche zu machen</p>${tabs}
@@ -915,7 +918,7 @@ function drawTafel(){
   </div>
   <div class="gh">Knecht</div>
   <div class="grp"><button class="row ind" data-tool="knecht">${kn?avatar(kn):'<span class="av" style="background:var(--card2);color:var(--ink2)">+</span>'}<span class="g"><span class="t">${kn?esc(nm(kn)):"Kein Knecht"}</span><span class="s">Spielt jeweils beim Team, das Trumpf macht. Zahlt am Schluss den Ø der Runde.</span></span>${CHEV}</button></div>
-  ${hasPlayers?`<button class="btn p" data-tool="take">Resultat übernehmen → Stände</button>`:""}
+  ${hasPlayers?(tafelDone(tf)?`<button class="btn p" data-tool="take">Resultat übernehmen → Stände</button>`:`<button class="btn" data-tool="take" aria-disabled="true" style="opacity:.55">Resultat übernehmen → Stände</button><p class="gf" style="text-align:center;margin-top:6px">Geht erst, wenn ein Team ${fmt(tf.target)} Punkte erreicht hat (noch ${fmt(Math.max(0,tf.target-Math.max(...tf.teams.map(tTotal))))} bis zum Ziel).</p>`):""}
   <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links): Gegner +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>`;}
 function tafelTap(z,ti){const t=tafel().teams[ti];snap();const d=erase?-1:1;
   if(z==="h")t.h=Math.max(0,t.h+d);else if(z==="f")t.f=Math.max(0,t.f+d);else if(z==="z")t.z=Math.max(0,t.z+d);
@@ -952,7 +955,8 @@ function closePartie(){const st=settle();const tf=tafel();
   drawDraft();toast(ex?"Zum heutigen Abend dazugezählt – prüfen & sichern":"Neuer Abend – Ort eingeben & sichern");}
 document.addEventListener("click",e=>{
   const h=e.target.closest(".hit");if(h){tafelTap(h.dataset.z,+h.dataset.t);return;}
-  const b=e.target.closest("[data-target],[data-pts],[data-q],[data-match],[data-konter],[data-tool],[data-tname],[data-ttab]");if(!b||!b.closest("#view"))return;
+  const b=e.target.closest("[data-target],[data-pts],[data-q],[data-match],[data-konter],[data-tool],[data-tname],[data-ttab],[data-hid]");if(!b||!b.closest("#view"))return;
+  if(b.dataset.hid){openHist(b.dataset.hid);return;}
   if(b.dataset.ttab){tafelTab=b.dataset.ttab;store.set("jaka_ttab",tafelTab);render();return;}
   if(b.dataset.tool==="knecht"){knechtSheet();return;}
   if(b.dataset.tool==="take"){takeResult();return;}
@@ -1212,14 +1216,17 @@ function knechtSheet(){const tf=tafel();const inTeam=new Set(tf.teams.flatMap(t=
     <div class="grp"><button class="row" data-kn=""><span class="g t">Kein Knecht</span>${!tf.knecht?"✓":""}</button>
     ${list.map(m=>`<button class="row ind" data-kn="${m.id}">${avatar(m.id)}<span class="g t">${esc(m.name)}</span>${tf.knecht===m.id?'<span class="v" style="color:var(--tint);font-weight:700">✓</span>':""}</button>`).join("")||'<div class="row"><span class="t" style="color:var(--ink2)">Alle Spieler sind schon in einem Team</span></div>'}</div>`});
   d.querySelectorAll("[data-kn]").forEach(b=>b.onclick=()=>{snap();tf.knecht=b.dataset.kn||null;closeSheet();tSave();});}
+const tafelDone=tf=>tf.sieg!=null||tf.teams.some(t=>tTotal(t)>=tf.target);
 function takeResult(){const tf=tafel();const st=settle();
   if(!tf.teams.every(t=>t.players.length)){toast("Zuerst Spieler den Teams zuteilen");return;}
+  if(!tafelDone(tf)){toast(`Noch nicht fertig: zuerst muss ein Team ${fmt(tf.target)} Punkte erreichen`);return;}
   if(!st.s[0].n&&!st.s[1].n){toast("Noch keine Striche auf der Z-Tafel");return;}
   const col={};tf.teams.forEach((t,i)=>t.players.forEach(id=>{const n=st.s[1-i].n;col[id]=n?String(n):"–";}));
   if(tf.knecht&&!col[tf.knecht])col[tf.knecht]="Ø";
   const desc=tf.teams.map((t,i)=>`${t.players.map(nm).join(" & ")}: ${st.s[1-i].n} Striche`).join(" · ")+(tf.knecht&&col[tf.knecht]==="Ø"?` · Knecht ${nm(tf.knecht)}: Ø`:"");
   ask(`Resultat als neue Spalte in die Stände übernehmen?\n${desc}\nDanach wird die Z-Tafel für die nächste Runde geleert.`,"Übernehmen",()=>{
     snap();if(!tf.sheet)tf.sheet={rounds:0,rows:[],date:today(),place:""};const sh=tf.sheet;
+    saveHist({round:sh.rounds+1,date:sh.date||today(),place:sh.place||"",col,st:{a:st.s[0].n,b:st.s[1].n},tafel:JSON.parse(JSON.stringify(tf,(k,v)=>k==="sheet"?undefined:v))});
     Object.keys(col).forEach(id=>{if(!sh.rows.find(r=>r.id===id))sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});});
     const ord=S.members.map(m=>m.id);sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));
     sh.rounds++;sh.rows.forEach(r=>r.c.push(col[r.id]||""));
@@ -1248,6 +1255,34 @@ function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch k
   requirePin(()=>ask(`Abend «${sh.place.trim()}» mit ${Object.keys(amounts).length} Spielern und total ${chf(c.total)} offiziell in die Jasskasse übernehmen?`,"Übernehmen",()=>{
     S.games.push({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:r.id,name:r.name,c:r.c,w:""})),wt:""},source:"tafel"});
     S.tafel.sheet=null;S.tafel.knecht=null;tafelTab="z";store.set("jaka_ttab","z");view="rank";save();toast("Finales Ergebnis übernommen – in den Ständen ✓");}));}
+
+
+/* ============ Historie: Abbild jeder übernommenen Z-Tafel ============ */
+// Firestore-Sammlung "tafelhist" (für alle lesbar), offline in localStorage. Gespeichert wird der ganze
+// Tafel-Zustand; angezeigt wird er mit derselben Zeichnung wie die Z-Tafel (gestochen scharf, wenig Speicher).
+let histCache=null,histUnsub=null;
+function saveHist(h){h.at=Date.now();h.by=myName()||"";
+  if(online()){const {fs,db}=FB;fs.addDoc(fs.collection(db,"tafelhist"),{at:h.at,date:h.date,round:h.round,by:h.by,data:JSON.stringify(h)}).catch(()=>toast("Historie konnte nicht gespeichert werden"));}
+  else{try{const l=JSON.parse(store.get("jaka_hist")||"[]");l.unshift({id:"l"+h.at,...h});store.set("jaka_hist",JSON.stringify(l.slice(0,300)));}catch(e){}}}
+function watchHist(){if(!online()){try{histCache=JSON.parse(store.get("jaka_hist")||"[]");}catch(e){histCache=[];}return;}
+  if(histUnsub)return;const {fs,db}=FB;
+  histUnsub=fs.onSnapshot(fs.query(fs.collection(db,"tafelhist"),fs.orderBy("at","desc"),fs.limit(300)),s=>{
+    histCache=s.docs.map(d=>{try{return {id:d.id,...JSON.parse(d.data().data)};}catch(e){return null;}}).filter(Boolean);
+    if(view==="tafel"&&tafelTab==="hi")render();},()=>{histCache=histCache||[];});}
+const hTeam=(t)=>t.players&&t.players.length?t.players.map(nm).join(" & "):t.name;
+function drawHist(){if(histCache===null)return `<p class="gf" style="text-align:center;margin:30px 0">Lade Historie …</p>`;
+  if(!histCache.length)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Einträge</b><br>Bei jedem «Resultat übernehmen» kommt hier ein Abbild der Z-Tafel dazu.</p></div>`;
+  const byDay={};histCache.forEach(h=>{(byDay[h.date]=byDay[h.date]||[]).push(h);});
+  return Object.keys(byDay).sort().reverse().map(d=>`<div class="gh">${fdate(d)}${byDay[d][0].place?" · "+esc(byDay[d][0].place):""}</div><div class="grp">${byDay[d].sort((a,b)=>b.at-a.at).map(h=>{const T=h.tafel.teams;
+    return `<button class="row" data-hid="${esc(h.id)}"><span class="hround">R${h.round}</span><span class="g"><span class="t">${esc(hTeam(T[0]))} <b class="num">${fmt(tTotal(T[0]))}</b> : <b class="num">${fmt(tTotal(T[1]))}</b> ${esc(hTeam(T[1]))}</span><span class="s">Striche ${h.st.a} : ${h.st.b}${h.tafel.knecht?" · Knecht "+esc(nm(h.tafel.knecht)):""}${h.by?" · übernommen von "+esc(h.by):""} · ${new Date(h.at).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</span></span>${CHEV}</button>`;}).join("")}</div>`).join("");}
+function openHist(id){const h=(histCache||[]).find(x=>x.id===id);if(!h)return;
+  // Zeichnung mit dem gespeicherten Tafel-Zustand erzeugen
+  const keep=S.tafel;S.tafel=h.tafel;let html="";
+  try{html=h.tafel.teams.map((t,i)=>`<div class="half"><div class="th"><span class="tn">${esc(hTeam(t))}</span><span class="tt num">${h.tafel.berg===i?'<span class="bd">⛰ Berg</span>':""}${h.tafel.sieg===i?'<span class="bd">🏆 Sieg</span>':""}${fmt(tTotal(t))}</span></div>${zSvg(t,i)}</div>`).join('<div class="mid"></div>');}finally{S.tafel=keep;}
+  sheet({title:`Runde ${h.round} · ${fdate(h.date)}`,left:"Schliessen",body:`<div class="slate hist">${html}</div>
+    <div class="grp" style="margin-top:12px">${h.tafel.teams.map((t,i)=>`<div class="row"><span class="g t">${esc(hTeam(t))}</span><span class="v num">${[h.st.a,h.st.b][i]} Striche</span></div>`).join("")}
+    ${h.tafel.knecht?`<div class="row"><span class="g t">Knecht ${esc(nm(h.tafel.knecht))}</span><span class="v">Ø</span></div>`:""}</div>
+    <p class="gf">Übernommen ${new Date(h.at).toLocaleString("de-CH",{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})}${h.by?" von "+esc(h.by):""}. Ziel ${fmt(h.tafel.target)} Punkte.</p>`});}
 
 /* ============ Resultat aus Foto erfassen ============ */
 // Tafel-Logik Jassclub²: Zeile = Spieler, Spalte = Runde. Zahl = Striche, "–" = 0 Striche, "Ø" = zahlt den Schnitt
