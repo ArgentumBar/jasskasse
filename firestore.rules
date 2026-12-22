@@ -3,7 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Angemeldet = Konto mit E-Mail (kein anonymer Zugang mehr)
     function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
-    function isAdmin() { return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('admin', false) == true; }
+    // Admins: Stivo und Hatsch fest (Konto <id>@jasskasse.invalid), weitere per users/{uid}.admin
+    function isAdmin() { return signedIn() && (request.auth.token.email in ['stivo@jasskasse.invalid', 'mitch@jasskasse.invalid']
+      || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('admin', false) == true); }
 
     // Stände: alle lesen, nur Admins ändern. Die Jasstafel ('tafel') darf jedes Mitglied benutzen.
     match /jasskasse/{doc} {
