@@ -199,6 +199,9 @@ button.row:active{background:var(--card2)}
 .upd{display:block;width:100%;margin:2px 0 12px;padding:9px 12px;border-radius:12px;border:1px solid var(--sep);background:var(--card);color:var(--ink2);font:600 14px/1.2 inherit;text-align:center}
 .upd.on{background:linear-gradient(180deg,#34c759,#248a3d);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(52,199,89,.35);animation:updp 2s ease-in-out infinite;cursor:pointer}
 @keyframes updp{50%{transform:scale(1.02)}}
+.kasse{background:linear-gradient(160deg,rgba(40,56,48,.92),rgba(24,32,28,.92));border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px 18px;margin-bottom:8px}
+.kasse .kl{color:var(--ink2);font-size:13px;font-weight:600}.kasse .kb{font-size:34px;font-weight:800;letter-spacing:-.5px;margin:2px 0 8px}
+.kasse .ks{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--ink2);font-size:13px}.kasse .ks b{color:var(--ink);font-weight:700}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .pth{position:relative;border:0;padding:0;aspect-ratio:1;background:var(--card2);border-radius:6px;overflow:hidden}
 .pth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -408,7 +411,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.4";let NEW_VERSION=null;
+const APP_VERSION="2.4.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -600,6 +603,9 @@ rank(){
     return `${a.length?`<div class="grp">${a.map((r,i)=>row(r,i)).join("")}</div>`:""}
     ${h.length?`<div class="holzhead"><span>Holzklasse</span><small>ab Rang 5</small></div><div class="grp holzgrp">${h.map((r,i)=>row(r,i+a.length)).join("")}</div>`:""}`;})()}
   ${passive.length?`<div class="gh">Passivmitglieder · nicht in der Wertung</div><div class="grp">${passive.map(r=>`<button class="row ind" data-player="${r.m.id}">${avatar(r.m.id).replace('class="av"','class="av" style="opacity:.45;background:'+color(r.m.id)+'"')}<span class="g"><span class="t" style="color:var(--ink2)">${esc(r.m.name)}</span>${r.m.passiveSince?`<span class="s">passiv seit ${fmon(r.m.passiveSince)}</span>`:""}</span><span class="v num v2">${chf(r.lost)}</span></button>`).join("")}</div>`:""}
+  ${(()=>{const b=balances();return `<div class="gh">Kontostand</div>
+  <div class="kasse"><div class="kl">Kassenstand heute</div><div class="kb num">${chf2(b.kasse)}</div>
+    <div class="ks"><span>Guthaben der Spieler <b class="num">${chf2(-b.offen)}</b></span><span>Frei verfügbar <b class="num">${chf2(b.free)}</b></span></div></div>`;})()}
   ${st.gs.length?`<div class="gh">Auszeichnungen</div>
   <div class="awards">
     <div class="aw a1"><div class="e">🏮</div><b>${lat?esc(lat.m.name):"–"}</b><span>Rote Laterne</span></div>
