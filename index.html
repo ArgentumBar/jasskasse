@@ -168,6 +168,7 @@ button.row:active{background:var(--card2)}
 .holzhead span{font-weight:800;font-size:15px;letter-spacing:.5px;text-transform:uppercase}.holzhead small{opacity:.85;font-size:12px}
 .holzgrp{border:1.5px solid rgba(138,90,43,.35)}
 .ainote{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;margin:0 0 6px}
+.infobox{background:color-mix(in srgb,var(--tint) 12%,var(--card));border:1px solid color-mix(in srgb,var(--tint) 35%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;margin:8px 0}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .pth{position:relative;border:0;padding:0;aspect-ratio:1;background:var(--card2);border-radius:6px;overflow:hidden}
 .pth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1160,12 +1161,26 @@ function aiApply(sh,j){
 // Tafel-Logik Jassclub²: Zeile = Spieler, Spalte = Runde. Zahl = Striche, "–" = 0 Striche, "Ø" = zahlt den Schnitt
 // der Runde (Durchschnitt aller mit Zahl oder "–"), leer = nicht dabei. 1 Strich = CHF 2 (Tafel-Strichpreis).
 function calcSheet(sh){const R=sh.rounds,price=(S.tafel&&S.tafel.strichPreis)||2;
-  const avg=[];for(let r=0;r<R;r++){let sum=0,n=0;sh.rows.forEach(row=>{const v=row.c[r];if(v==="–"||v==="-"){n++;}else if(v!==""&&v!=="Ø"&&!isNaN(+v)){sum+=+v;n++;}});avg.push(n?sum/n:0);}
+  const avg=[],cnt=[];for(let r=0;r<R;r++){let sum=0,n=0;sh.rows.forEach(row=>{const v=row.c[r];if(v==="–"||v==="-"){n++;}else if(v!==""&&v!=="Ø"&&!isNaN(+v)){sum+=+v;n++;}});avg.push(n?sum/n:0);cnt.push(n);}
   const out=sh.rows.map(row=>{let st=0,played=false;for(let r=0;r<R;r++){const v=row.c[r];if(v==="")continue;played=true;if(v==="Ø")st+=avg[r];else if(v==="–"||v==="-")st+=0;else if(!isNaN(+v))st+=+v;}
     const chfv=Math.round(st*price*20)/20;const w=row.w===""||row.w==null?null:+row.w;
-    return {played,strokes:st,chf:chfv,written:w,warn:w!=null&&!isNaN(w)&&Math.abs(w-chfv)>0.04};});
+    const diff=w!=null&&!isNaN(w)&&Math.abs(w-chfv)>0.04;
+    // Ø-Rundung: geht der Schnitt nicht auf ganze Franken auf (z.B. ungerade Anzahl Spieler mit Strichen),
+    // darf die Tafel bis knapp CHF 1 pro Ø-Feld abweichen -> nur Info, keine Warnung
+    const nAvg=row.c.slice(0,R).filter(v=>v==="Ø").length;
+    const info=diff&&nAvg>0&&Math.abs(w-chfv)<nAvg;
+    return {played,strokes:st,chf:chfv,written:w,warn:diff&&!info,info};});
   const total=out.reduce((s,o)=>s+(o.played?o.chf:0),0);
-  return {avg,out,total:Math.round(total*20)/20,price,warn:out.some(o=>o.warn)||(sh.wt!==""&&sh.wt!=null&&Math.abs(+sh.wt-total)>0.04)};}
+  const tot=Math.round(total*20)/20;const tDiff=sh.wt!==""&&sh.wt!=null&&Math.abs(+sh.wt-tot)>0.04;
+  // Total weicht nur um die Ø-Rundungen ab -> Info
+  const roundSum=out.reduce((s,o)=>s+(o.info?Math.abs(o.written-o.chf):0),0);
+  const tInfo=tDiff&&roundSum>0&&Math.abs(Math.abs(+sh.wt-tot)-roundSum)<=0.05+1e-9;
+  return {avg,cnt,out,total:tot,price,warn:out.some(o=>o.warn)||(tDiff&&!tInfo),tDiff,tInfo,info:out.some(o=>o.info)||tInfo};}
+function sheetMsgs(c,sh){let h="";
+  const odd=c.cnt.map((n,r)=>n%2&&c.out.some((o,i)=>o.info&&sh.rows[i].c[r]==="Ø")?`R${r+1}: ${n} Spieler`:null).filter(Boolean);
+  if(c.info)h+=`<div class="infobox">ℹ️ <b>Rundung beim Ø:</b> ${c.out.map((o,i)=>o.info?`${esc(sh.rows[i].name)}: Tafel ${fmt(o.written)} / genau ${fmt(o.chf)}`:null).filter(Boolean).join(" · ")}${c.tInfo?` · Total: Tafel ${fmt(+sh.wt)} / genau ${fmt(c.total)}`:""}<br><span class="s">Der Schnitt geht nicht auf ganze Franken auf${odd.length?" (ungerade Anzahl Spieler mit Strichen, "+odd.join(", ")+")":""}. Das ist normal. Es zählt der genaue Betrag.</span></div>`;
+  if(c.warn)h+=`<div class="warnbox">⚠️ <b>Abweichung:</b> ${[c.out.map((o,i)=>o.warn?`${esc(sh.rows[i].name)}: Tafel ${fmt(o.written)} / berechnet ${fmt(o.chf)}`:null).filter(Boolean).join(" · "),c.tDiff&&!c.tInfo?`Total: Tafel ${fmt(+sh.wt)} / berechnet ${fmt(c.total)}${(()=>{const ws=c.out.filter(o=>o.played&&o.written!=null&&!isNaN(o.written));const sw=ws.reduce((s,o)=>s+o.written,0);return ws.length&&ws.length===c.out.filter(o=>o.played).length&&Math.abs(sw-(+sh.wt))>0.04?` (die Beträge auf der Tafel ergeben zusammen ${fmt(sw)}, das Tafel-Total ist wohl verrechnet)`:""})()}`:""].filter(Boolean).join(" · ")}<br><span class="s">Bitte Striche prüfen. Freigeben geht trotzdem, es zählt der berechnete Betrag.</span></div>`;
+  return h;}
 const normCell=v=>{v=String(v||"").trim();if(!v)return "";if(/^(ø|o|0\/|\/|d|avg)$/i.test(v))return "Ø";if(/^[-–—_]$/.test(v))return "–";const n=parseFloat(v.replace(",","."));return isNaN(n)?"":String(n);};
 async function resultSheet(photoId,localSrc){
   const rows=S.members.filter(m=>m.active||m.id==="cler").map(m=>({id:m.id,name:m.name,c:["",""],w:""}));
@@ -1183,10 +1198,10 @@ async function resultSheet(photoId,localSrc){
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];return `<tr data-row="${i}" class="${o.warn?"wn":""}${o.played?"":" np"}"><td>${esc(row.name)}${row.id?"":' <span class="tag">Gast</span>'}</td>
           ${row.c.map((v,r)=>`<td><input class="cell" data-i="${i}" data-r="${r}" value="${esc(v)}" inputmode="text" autocomplete="off" maxlength="4"></td>`).join("")}
           <td><input class="cell w" data-wi="${i}" value="${esc(row.w)}" inputmode="decimal" placeholder="–"></td>
-          <td class="num cc" data-cc="${i}">${o.played?(o.warn?"⚠️ ":"")+fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
+          <td class="num cc" data-cc="${i}">${o.played?(o.warn?"⚠️ ":o.info?"ℹ️ ":"")+fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
         <tfoot><tr><td>Total</td>${Array.from({length:sh.rounds},()=>"<td></td>").join("")}<td><input class="cell w" data-wt value="${esc(sh.wt)}" inputmode="decimal" placeholder="–"></td><td class="num cc" data-tot>${fmt(c.total)}</td></tr></tfoot></table></div>
       <div class="tools" style="margin-top:8px"><button data-rr="+">+ Runde</button><button data-rr="-" ${sh.rounds<2?"disabled":""}>− Runde</button><button data-guest>+ Gast</button></div>
-      <div id="rwarn">${c.warn?`<div class="warnbox">⚠️ <b>Abweichung:</b> ${c.out.map((o,i)=>o.warn?`${esc(sh.rows[i].name)}: Tafel ${fmt(o.written)} / berechnet ${fmt(o.chf)}`:null).filter(Boolean).join(" · ")}${sh.wt!==""&&Math.abs(+sh.wt-c.total)>0.04?` · Total: Tafel ${fmt(+sh.wt)} / berechnet ${fmt(c.total)}`:""}<br><span class="s">Bitte Striche prüfen. Freigeben geht trotzdem, es zählt der berechnete Betrag.</span></div>`:""}</div>
+      <div id="rwarn">${sheetMsgs(c,sh)}</div>
       <p class="gf">1 Strich = CHF ${fmt(c.price)}. Ø zahlt den Durchschnitt der Runde (alle mit Zahl oder –). Gäste zählen für den Schnitt, werden aber nicht der Kasse belastet. Zeilen mit ♡ (verstorbene Mitglieder, in Gedenken) zählen nicht.</p>`});
     const bd=d.querySelector(".bd");bd.scrollTop=sc;let focus=null;
     bd.querySelectorAll("[data-f]").forEach(x=>x.oninput=()=>{sh[x.dataset.f]=x.value;});
@@ -1194,10 +1209,9 @@ async function resultSheet(photoId,localSrc){
     const upd=()=>{const c=calcSheet(sh);
       bd.querySelectorAll("[data-avg]").forEach(e=>e.textContent="Ø "+fmt1(c.avg[+e.dataset.avg]));
       c.out.forEach((o,i)=>{const tr=bd.querySelector(`[data-row="${i}"]`);if(!tr)return;tr.classList.toggle("wn",o.warn);tr.classList.toggle("np",!o.played);
-        bd.querySelector(`[data-cc="${i}"]`).textContent=o.played?(o.warn?"⚠️ ":"")+fmt(o.chf):"–";});
+        bd.querySelector(`[data-cc="${i}"]`).textContent=o.played?(o.warn?"⚠️ ":o.info?"ℹ️ ":"")+fmt(o.chf):"–";});
       bd.querySelector("[data-tot]").textContent=fmt(c.total);
-      const tw=sh.wt!==""&&sh.wt!=null&&Math.abs(+sh.wt-c.total)>0.04;
-      bd.querySelector("#rwarn").innerHTML=c.warn?`<div class="warnbox">⚠️ <b>Abweichung:</b> ${c.out.map((o,i)=>o.warn?`${esc(sh.rows[i].name)}: Tafel ${fmt(o.written)} / berechnet ${fmt(o.chf)}`:null).filter(Boolean).join(" · ")}${tw?` · Total: Tafel ${fmt(+sh.wt)} / berechnet ${fmt(c.total)}`:""}<br><span class="s">Bitte Striche prüfen. Freigeben geht trotzdem, es zählt der berechnete Betrag.</span></div>`:"";};
+      bd.querySelector("#rwarn").innerHTML=sheetMsgs(c,sh);};
     const setCell=(x,v)=>{const n=normCell(v);sh.rows[+x.dataset.i].c[+x.dataset.r]=n;x.value=n;upd();};
     bd.querySelectorAll(".cell[data-i]").forEach(x=>{x.onfocus=()=>{focus=x;x.select();};x.oninput=()=>{const v=x.value.trim();if(/^[ø0-9]$|^[-–oO\/]$|^\d{2}$/.test(v)){sh.rows[+x.dataset.i].c[+x.dataset.r]=normCell(v);upd();}};x.onchange=()=>setCell(x,x.value);});
     bd.querySelectorAll("[data-wi]").forEach(x=>{x.onfocus=()=>{focus=null;};x.onchange=()=>{sh.rows[+x.dataset.wi].w=x.value.replace(",",".").replace(/[^\d.]/g,"");upd();};});
