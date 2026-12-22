@@ -1019,6 +1019,9 @@ function pinSettings(){requirePin(()=>{
 });}
 
 /* ============ Login (E-Mail + Nickname + Club-Passwort) & Admins ============ */
+// Nickname = nur Vereinsmitglieder (Auswahlliste), aktive zuerst, Passive dahinter
+const nickOptions=cur=>{const ms=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
+  return `<option value="" disabled ${cur?"":"selected"}>Mitglied wählen …</option>`+ms.map(m=>`<option value="${esc(m.name)}" ${cur===m.name?"selected":""}>${esc(m.name)}${m.active?"":" (passiv)"}</option>`).join("");};
 // Club-Passwort nur als SHA-256-Prüfsumme im Code. Gemeinsames Türschloss, kein starker Schutz.
 // Schreibrechte auf die Stände regeln die Firestore-Regeln: nur users/{uid}.admin == true.
 const CLUB_PW_HASH="b47d1e248d0883de7d3bd7618189f75fd6b99f96076c42cd8bb2015495a0322b";
@@ -1032,10 +1035,9 @@ function showLogin(){document.querySelector(".login")?.remove();let first=true;
     <form id="lf" autocomplete="on">
       <div class="grp">
         <label class="row"><span class="t" style="width:92px;flex:none">E-Mail</span><input class="in l" id="lEmail" type="email" autocomplete="username" required placeholder="name@beispiel.ch"></label>
-        ${first?`<label class="row"><span class="t" style="width:92px;flex:none">Nickname</span><input class="in l" id="lNick" maxlength="24" required placeholder="z.B. Fare" list="nicks" autocomplete="nickname"></label>`:""}
+        ${first?`<label class="row"><span class="t" style="width:92px;flex:none">Nickname</span><select class="in l" id="lNick" required>${nickOptions("")}</select></label>`:""}
         <label class="row"><span class="t" style="width:92px;flex:none">Passwort</span><input class="in l" id="lPw" type="password" inputmode="numeric" autocomplete="${first?"new-password":"current-password"}" required placeholder="Club-Passwort"></label>
       </div>
-      <datalist id="nicks">${S.members.map(m=>`<option value="${esc(m.name)}">`).join("")}</datalist>
       <p class="lerr" id="lErr"></p>
       <button class="btn p" type="submit" id="lGo">${first?"Konto erstellen & loslegen":"Anmelden"}</button>
       ${first?"":`<button class="btn" type="button" id="lReset">Passwort vergessen?</button>`}
@@ -1052,12 +1054,12 @@ function showLogin(){document.querySelector(".login")?.remove();let first=true;
       const go=d.querySelector("#lGo");go.disabled=true;err("");
       try{
         if(first){
-          if(!nick){err("Bitte Nickname eingeben.");go.disabled=false;return;}
+          if(!nick||!S.members.some(m=>m.name===nick)){err("Bitte deinen Namen aus der Liste wählen.");go.disabled=false;return;}
           if(await sha("jassclub2|"+pw)!==CLUB_PW_HASH){err("Das Club-Passwort stimmt nicht.");go.disabled=false;return;}
           let cred;
           try{cred=await AUTH.au.createUserWithEmailAndPassword(AUTH.auth,em,pw);}
           catch(x){if(x.code==="auth/email-already-in-use")cred=await AUTH.au.signInWithEmailAndPassword(AUTH.auth,em,pw);else throw x;}
-          await AUTH.fs.setDoc(AUTH.fs.doc(AUTH.db,"users",cred.user.uid),{nick,email:em,at:Date.now()},{merge:true});
+          await AUTH.fs.setDoc(AUTH.fs.doc(AUTH.db,"users",cred.user.uid),{nick,member:(S.members.find(m=>m.name===nick)||{}).id||null,email:em,at:Date.now()},{merge:true});
           store.set("jaka_user",nick);
         }else await AUTH.au.signInWithEmailAndPassword(AUTH.auth,em,pw);
         location.reload();
@@ -1066,9 +1068,9 @@ function showLogin(){document.querySelector(".login")?.remove();let first=true;
   draw();document.body.appendChild(d);}
 function logout(){if(!AUTH)return;ask("Auf diesem Gerät abmelden?","Abmelden",async()=>{await AUTH.au.signOut(AUTH.auth);store.set("jaka_user","");location.reload();});}
 function changeNick(){const cur=myName();
-  sheet({title:"Nickname",right:"Sichern",onRight:async()=>{const n=$("#nkIn").value.trim().slice(0,24);if(!n){toast("Bitte Nickname eingeben");return;}
-    store.set("jaka_user",n);if(ME&&AUTH){try{await AUTH.fs.setDoc(AUTH.fs.doc(AUTH.db,"users",ME.uid),{nick:n},{merge:true});}catch(e){}}closeSheet();render();toast("Gespeichert ✓");},body:`
-    <div class="grp" style="margin-top:6px"><label class="row"><span class="t">Nickname</span><input class="in" id="nkIn" value="${esc(cur)}" maxlength="24"></label></div>
+  sheet({title:"Nickname",right:"Sichern",onRight:async()=>{const n=$("#nkIn").value;if(!n||!S.members.some(m=>m.name===n)){toast("Bitte Namen aus der Liste wählen");return;}
+    store.set("jaka_user",n);if(ME&&AUTH){try{await AUTH.fs.setDoc(AUTH.fs.doc(AUTH.db,"users",ME.uid),{nick:n,member:(S.members.find(m=>m.name===n)||{}).id||null},{merge:true});}catch(e){}}closeSheet();render();toast("Gespeichert ✓");},body:`
+    <div class="grp" style="margin-top:6px"><label class="row"><span class="t">Nickname</span><select class="in" id="nkIn">${nickOptions(cur)}</select></label></div>
     <p class="gf">So erscheinst du im Chat und bei den Bildern.</p>`});}
 async function adminList(){if(!IS_ADMIN)return;const {fs,db}=AUTH;let list=[];
   try{const q=await fs.getDocs(fs.collection(db,"users"));q.forEach(s=>list.push({id:s.id,...s.data()}));}catch(e){toast("Konnte Mitglieder nicht laden");return;}
@@ -1081,11 +1083,9 @@ async function adminList(){if(!IS_ADMIN)return;const {fs,db}=AUTH;let list=[];
 /* ============ Benutzername (für Chat & Bilder) ============ */
 const myName=()=>store.get("jaka_user")||"";
 function askName(then){
-  const d=sheet({title:"Wer bist du?",right:"Weiter",onRight:()=>{const n=$("#unIn").value.trim().slice(0,24);if(!n){toast("Bitte Namen wählen");return;}store.set("jaka_user",n);closeSheet();toast("Hoi "+n+" 👋");then&&then();},body:`
+  sheet({title:"Wer bist du?",right:"Weiter",onRight:()=>{const n=$("#unIn").value;if(!n||!S.members.some(m=>m.name===n)){toast("Bitte Namen aus der Liste wählen");return;}store.set("jaka_user",n);closeSheet();toast("Hoi "+n+" 👋");then&&then();},body:`
     <p class="gf" style="margin:6px 4px 10px">Dein Name erscheint im Chat und bei deinen Fotos. Kein Telefon, keine E-Mail.</p>
-    <div class="grp"><label class="row"><span class="t">Name</span><input class="in" id="unIn" value="${esc(myName())}" placeholder="z.B. Fare" maxlength="24"></label></div>
-    <div class="chips">${S.members.map(m=>`<button data-un="${esc(m.name)}">${esc(m.name)}</button>`).join("")}</div>`});
-  d.querySelectorAll("[data-un]").forEach(b=>b.onclick=()=>{d.querySelector("#unIn").value=b.dataset.un;});}
+    <div class="grp"><label class="row"><span class="t">Name</span><select class="in" id="unIn">${nickOptions(myName())}</select></label></div>`});}
 const needName=fn=>myName()?fn():(ME?changeNick():askName(fn));
 const online=()=>!!(FB&&FB.fs);
 const offlineNote=w=>`<div class="empty">📡 ${w} gibt es nur in der Online-App<br><span class="s">argentumbar.github.io/jasskasse</span></div>`;
