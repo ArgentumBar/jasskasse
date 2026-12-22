@@ -270,7 +270,8 @@ function migrate(){let ch=false;
   return ch;}
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null;
-const pack=()=>{const o={};KEYS.forEach(k=>o[k]=S[k]);o.updated=new Date().toISOString();return o;};
+// Firestore akzeptiert kein "undefined": nur vorhandene Felder senden, Rest via JSON bereinigen
+const pack=()=>{const o={};KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k];});o.updated=new Date().toISOString();return JSON.parse(JSON.stringify(o));};
 function save(){store.set(LS,JSON.stringify(S));if(FB)FB.setDoc(FB.ref,pack()).catch(()=>toast("Speichern fehlgeschlagen"));render();}
 function setSync(live,txt){const el=document.getElementById("sync");el.classList.toggle("live",!!live);el.querySelector("span").textContent=live?"Live":(txt||"Lokal");}
 // Firebase-Web-Config des Clubs (öffentlich, kein Geheimnis). Wird beim Online-Stellen eingetragen.
