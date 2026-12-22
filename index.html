@@ -50,7 +50,7 @@ button{font:inherit;color:inherit}
 .zs .hit{fill:transparent;cursor:pointer}
 .zs .bc ellipse{fill:none;stroke:#f4f1e8;stroke-width:2.4;opacity:.9}
 .zs .bc .bl{fill:#f4f1e8;font:700 22px Caveat,cursive}
-.zs .bc .bs{fill:#f4f1e8;font:700 17px Caveat,cursive}
+.zs .bc .bs{fill:#f4f1e8;font:700 21px Caveat,cursive;paint-order:stroke;stroke:#24302a;stroke-width:3px}
 .zs .bc.off{opacity:.35}
 .half.flip{transform:rotate(180deg)}
 .tt .bd{font:700 18px Caveat,cursive;color:#ffd76a;margin-right:10px;vertical-align:4px}
@@ -869,7 +869,7 @@ function zSvg(t,ti){
   const mt=tally(18,50,t.match,8,18,12);
   let kt="";if(t.konter){const k=tally(mt.end+(t.match?10:0),50,t.konter,8,18,12);kt=k.s+`<text x="${k.end-2}" y="45" class="lbl">K</text>`;}
   // Breaks wie auf der echten Tafel: umkreistes B mit Hochzahl, Ecke unten links
-  const br=`<g class="bc${t.breaks?"":" off"}"><ellipse cx="21" cy="${B+28}" rx="17" ry="16"/><text x="14" y="${B+37}" class="bl">B</text>${t.breaks?`<text x="27" y="${B+22}" class="bs">${t.breaks}</text>`:""}</g>`;
+  const br=`<g class="bc${t.breaks?"":" off"}"><ellipse cx="21" cy="${B+28}" rx="17" ry="16"/><text x="14" y="${B+37}" class="bl">B</text>${t.breaks?`<text x="40" y="${B+20}" class="bs">${t.breaks}</text>`:""}</g>`;
   const st=striche(ti);
   return `<svg viewBox="0 0 ${W} ${H}" class="zs" role="img" aria-label="${esc(t.name)}: ${tTotal(t)} Punkte, ${st.n} Striche">
   <g class="chalk lines"><path d="M${L} ${T} L${R} ${T} L${L} ${B} L${R} ${B}"/><path d="M8 50 H120" class="thin"/></g>
@@ -880,7 +880,7 @@ function zSvg(t,ti){
   <polygon class="hit" data-z="f" data-t="${ti}" points="${R-6},${T+14} ${R+16},${T+30} ${L+20},${B-12} ${L},${B-26}"/>
   <polygon class="hit" data-z="z" data-t="${ti}" points="${L+40},${B-40} ${R},${B-40} ${R},${B+12} ${L},${B+12}"/>
   <rect class="hit" data-z="match" data-t="${ti}" x="0" y="0" width="130" height="54"/>
-  <rect class="hit" data-z="breaks" data-t="${ti}" x="0" y="${B+2}" width="56" height="${H-B-2}"/>
+  <rect class="hit" data-z="breaks" data-t="${ti}" x="0" y="${B+2}" width="64" height="${H-B-2}"/>
 </svg>`;}
 function settle(){const tf=tafel(),p=tf.strichPreis;
   const s=[striche(0),striche(1)];
