@@ -1118,8 +1118,11 @@ const APPCHECK_KEY="6LeqUU4uAAAAAJ3lMqltqC2A1hEvcmH90ywxlKrY"; // öffentlicher 
 const AI_MODELS=["gemini-3.8-flash","gemini-3.6-flash"];
 const AI_ALIAS={mitch:"mitch",hatsch:"mitch",badolio:"badolio",oli:"badolio",zahner:"zahner",fablis:"zahner",fabli:"zahner",cler:"cler","c-ler":"cler",kenny:"kenny",stivo:"stivo",fare:"fare",dave:"dave",lui:"lui"};
 const AI_PROMPT=`Du liest ein Foto einer Kreidetafel (Jasstafel) des Jassclubs. Aufbau: Jede Zeile ist ein Spieler (Name links),
-jede Spalte ist eine Runde. In den Feldern stehen Striche als Zahl, ein Strich "–" (= 0), das Durchschnittszeichen "Ø"
-(= zahlt den Schnitt der Runde) oder nichts (= nicht dabei). Rechts steht oft der Betrag in CHF pro Spieler, unten evtl. ein Total.
+jede Spalte ist eine Runde. In den Feldern stehen die Striche meist als Strichliste: senkrechte Striche, je 4 mit einem
+Querstrich ergeben ein Bündel von 5 (also IIII mit Querstrich = 5, III = 3). Zähle sie genau und gib die Anzahl als Zahl an.
+Manchmal steht direkt eine Zahl. Ein einzelner waagrechter Strich "–" bedeutet 0, das Durchschnittszeichen "Ø" (Kreis mit
+Schrägstrich) heisst: zahlt den Schnitt der Runde. Leer = nicht dabei. Symbole wie Herzen oder Sterne bei Gästen ignorieren (= leer).
+Rechts steht oft der Betrag in CHF pro Spieler (z.B. "10.-" = 10), unten evtl. ein Total und Datum/Ort (z.B. "5. Juli @ Gartenhaus").
 Mögliche Namen: Hatsch, Mitch, Kenny, Stivo, C-ler, Fare, Dave, Fablis, Zahner, Oli, Badolio, Lui, oder Gäste.
 Gib NUR JSON zurück, genau in dieser Form:
 {"datum":"YYYY-MM-DD oder leer","ort":"falls auf der Tafel, sonst leer","runden":Anzahl,
