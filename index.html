@@ -21,9 +21,10 @@
 --gold:#d99b00;--bar:rgba(0,0,0,.82)}
 :root{--ld1:#fff;--ld2:0 1px 2px rgba(0,0,0,.04);--ld3:0 6px 20px rgba(0,0,0,.05);--ld4:#ffe9e7;--ld5:#fff1dc;--ld6:#e4f6ea}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--chatbg:#0b141a;--mine:#005c4b;--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--ink:#fff;--ink2:rgba(235,235,245,.6);--ink3:rgba(235,235,245,.3);--sep:rgba(84,84,88,.6);--tint:#4a9bff;--red:#ff453a;--green:#30d158;--gold:#ffd60a;--bar:rgba(28,28,30,.82);--ld1:#636366;--ld2:none;--ld3:none;--ld4:#3a1614;--ld5:#3a2a12;--ld6:#12301d}}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chatbg:#0b141a;--mine:#005c4b;--bg:#0b110e;--card:#18201c;--card2:#252e29;--ink:#fff;--ink2:rgba(235,235,245,.6);--ink3:rgba(235,235,245,.3);--sep:rgba(84,84,88,.6);--tint:#4a9bff;--red:#ff453a;--green:#30d158;--gold:#ffd60a;--bar:rgba(20,27,23,.86);--ld1:#636366;--ld2:none;--ld3:none;--ld4:#3a1614;--ld5:#3a2a12;--ld6:#12301d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chatbg:#0b141a;--mine:#005c4b;--bg:#0b110e;--card:rgba(24,32,28,.9);--card2:rgba(37,46,41,.92);--ink:#fff;--ink2:rgba(235,235,245,.6);--ink3:rgba(235,235,245,.3);--sep:rgba(84,84,88,.6);--tint:#4a9bff;--red:#ff453a;--green:#30d158;--gold:#ffd60a;--bar:rgba(20,27,23,.86);--ld1:#636366;--ld2:none;--ld3:none;--ld4:#3a1614;--ld5:#3a2a12;--ld6:#12301d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+html{background:var(--bg)}
+html,body{margin:0;background:transparent;color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 button{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
