@@ -1,5 +1,5 @@
 // Jasskasse Service Worker: App offline verfügbar, Daten kommen live aus Firestore.
-const CACHE = "jasskasse-v49";
+const CACHE = "jasskasse-v50";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
@@ -11,6 +11,8 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   // Firestore/Auth-Verbindungen nie cachen
   if (/firestore|googleapis|identitytoolkit|securetoken/.test(u.host) || u.pathname.startsWith("/__/")) return;
+  // Versionsdatei immer frisch vom Netz
+  if (u.pathname.endsWith("version.json")) return;
   // App-Seite: zuerst Netz (immer neueste Version), offline aus dem Cache
   if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then(r => { caches.open(CACHE).then(c => c.put("index.html", r.clone())); return r; })
