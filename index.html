@@ -948,7 +948,7 @@ function drawPhotos(){
 /* ============ iCloud-Alben ============ */
 // Apple erlaubt Web-Apps kein Hochladen in iCloud. Darum: pro Rubrik ein geteiltes iCloud-Album verlinken
 // (Fotos-App → Geteiltes Album → "Öffentliche Website" an → Link kopieren). Hinzufügen geht über die Fotos-App.
-const isIcloud=u=>/^https:\/\/(www\.icloud\.com\/sharedalbum\/|share\.icloud\.com\/|www\.icloud\.com\/photos\/)/i.test(u||"");
+const isIcloud=u=>/^https:\/\/(www\.icloud\.com\/sharedalbum\/|share\.icloud\.com\/|www\.icloud\.com\/photos\/|photos\.icloud\.com\/shared\/album\/)/i.test(u||"");
 function icloudCard(cat){const u=(S.config.icloud||{})[cat];const ios=/iphone|ipad|macintosh/i.test(navigator.userAgent);
   if(!u)return `<button class="icl empty" data-act="icloud"><span class="ico">☁️</span><span class="g"><b>iCloud-Album verknüpfen</b><span>Für «${CATS[cat]}» ein geteiltes iCloud-Album hinterlegen</span></span>${CHEV}</button>`;
   return `<div class="icl"><span class="ico">☁️</span><span class="g"><b>Geteiltes iCloud-Album</b><span>${CATS[cat]} · ${ios?"Fotos hinzufügen: Fotos-App → Album → +":"Ansehen im Browser · Hinzufügen geht nur mit iPhone/iPad/Mac"}</span></span>
@@ -958,8 +958,8 @@ function icloudSettings(){requirePin(()=>{const ic=S.config.icloud||{res:"",act:
       for(const u of [res,act])if(u&&!isIcloud(u)){toast("Bitte einen iCloud-Album-Link einfügen");return;}
       S.config.icloud={res,act};closeSheet();save();toast("iCloud-Alben gespeichert ✓");},body:`
     <div class="grp" style="margin-top:6px">
-      <label class="row"><span class="t" style="flex:none;width:110px">Fotos Resultate</span><input class="in" id="icRes" value="${esc(ic.res||"")}" placeholder="https://www.icloud.com/sharedalbum/…" inputmode="url"></label>
-      <label class="row"><span class="t" style="flex:none;width:110px">Alpebuäbä in Äktschen</span><input class="in" id="icAct" value="${esc(ic.act||"")}" placeholder="https://www.icloud.com/sharedalbum/…" inputmode="url"></label>
+      <label class="row"><span class="t" style="flex:none;width:110px">Fotos Resultate</span><input class="in" id="icRes" value="${esc(ic.res||"")}" placeholder="https://photos.icloud.com/shared/album/…" inputmode="url"></label>
+      <label class="row"><span class="t" style="flex:none;width:110px">Alpebuäbä in Äktschen</span><input class="in" id="icAct" value="${esc(ic.act||"")}" placeholder="https://photos.icloud.com/shared/album/…" inputmode="url"></label>
     </div>
     <div class="gh">So gibst du ein Album frei (iPhone)</div>
     <div class="grp" style="padding:12px 16px;font-size:15px;line-height:1.45">
