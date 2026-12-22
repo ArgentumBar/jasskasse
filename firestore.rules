@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Beta: Jeder, der die App öffnet, wird anonym angemeldet und darf die Kasse lesen/schreiben.
+    match /jasskasse/{doc} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
