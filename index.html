@@ -532,7 +532,7 @@ more(){
     <button class="row" data-act="json"><span class="g t" style="color:var(--tint)">Backup erstellen</span></button>
     <button class="row" data-act="reset"><span class="g t" style="color:var(--red)">Auf Stand Google Sheet zurücksetzen</span></button>
   </div>
-  <p class="gf" style="text-align:center;margin-top:24px">Jassclub² Alpäbuebe · seit 2004<br>Jasskasse Beta 1.4</p>`;
+  <p class="gf" style="text-align:center;margin-top:24px">Jassclub² Alpäbuebe · seit 2004<br>Jasskasse Beta 1.5</p>`;
 }};
 
 /* ============ Sheets & Dialoge ============ */
@@ -743,11 +743,13 @@ function zSvg(t,ti){
   // Abstand so wählen, dass alle Striche auf die Linie passen (Gruppe = 4 Striche + Lücke)
   const fit=(n,avail)=>{const g=Math.ceil(n/5),units=n-g+g*1.6;return Math.max(4,Math.min(11,avail/Math.max(1,units)));};
   const s100=fit(t.h,R-L-24),s20=fit(t.z,R-L-80);
-  const hund=tally(L+14,T,t.h,s100,26,s100*1.6).s,zw=tally(L+14,B,t.z,s20,26,s20*1.6).s;
+  // 100er von links nach rechts; 20er wie auf der Tafel von RECHTS nach links (gespiegelt ab dem rechten Linienende)
+  const hund=tally(L+14,T,t.h,s100,26,s100*1.6).s,zw=`<g transform="translate(${2*R-14} 0) scale(-1 1)">${tally(R,B,t.z,s20,26,s20*1.6).s}</g>`;
   // 50er auf der Schräge: paarweise als X genau auf der Linie, von oben rechts nach unten links
   let fif="";const pairs=Math.ceil(t.f/2),len=Math.hypot(R-L,B-T),ux=(L-R)/len,uy=(B-T)/len,nx=-uy,ny=ux;
+  // 50er zentral auf der Schräge: Paare von der Mitte aus gleichmässig nach aussen verteilt
   const gap=Math.min(30,(len-60)/Math.max(1,pairs));
-  for(let p=0;p<pairs;p++){const d=34+p*gap,cx=R+ux*d,cy=T+uy*d,a=9,both=t.f-p*2>=2;
+  for(let p=0;p<pairs;p++){const d=len/2+(p-(pairs-1)/2)*gap,cx=R+ux*d,cy=T+uy*d,a=9,both=t.f-p*2>=2;
     // Strich 1 quer zur Linie, Strich 2 (für das Paar) gekreuzt
     fif+=`<path d="M${(cx+nx*a+ux*4).toFixed(1)} ${(cy+ny*a+uy*4).toFixed(1)} L${(cx-nx*a-ux*4).toFixed(1)} ${(cy-ny*a-uy*4).toFixed(1)}"/>`;
     if(both)fif+=`<path d="M${(cx+nx*a-ux*4).toFixed(1)} ${(cy+ny*a-uy*4).toFixed(1)} L${(cx-nx*a+ux*4).toFixed(1)} ${(cy-ny*a+uy*4).toFixed(1)}"/>`;}
