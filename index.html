@@ -825,7 +825,7 @@ function exportCsv(){const ms=S.members,head=["Datum","Ort",...ms.map(m=>m.name)
 // Schiefertafel: Z pro Team. Obere Linie = 100er (Fünfergruppen), Schräge = 50er (paarweise als X),
 // untere Linie = 20er (Fünfergruppen), Rest als Zahl. Oben links Match (und Kontermatch), oben rechts Breaks.
 // Striche (Club-Regeln Jassclub²): Match 1, Kontermatch 2, Berg (zuerst halbes Ziel) 1, Sieg (zuerst Ziel) 2,
-// mehr Breaks -> das andere Team bekommt 1 Strich. Jeder Strich kostet die Gegner je CHF 2 (einstellbar).
+// wer am Ende mehr Breaks hat, bekommt 1 Strich zusätzlich. Jeder Strich kostet die Gegner je CHF 2 (einstellbar).
 const newTeam=n=>({name:n,players:[],h:0,f:0,z:0,rest:0,match:0,konter:0,breaks:0});
 function tafel(){
   if(!S.tafel)S.tafel={target:3000,strichPreis:2,teams:[newTeam("Team A"),newTeam("Team B")],berg:null,sieg:null};
@@ -841,7 +841,7 @@ function checkMilestones(){const tf=tafel(),berg=tf.target/2;
   tf.teams.forEach((t,i)=>{if(tf.berg==null&&tTotal(t)>=berg)tf.berg=i;if(tf.sieg==null&&tTotal(t)>=tf.target)tf.sieg=i;});}
 function striche(ti){const tf=tafel(),t=tf.teams[ti],o=tf.teams[1-ti];
   const parts=[];if(t.match)parts.push([t.match+"× Match",t.match]);if(t.konter)parts.push([t.konter+"× Kontermatch",t.konter*2]);
-  if(tf.berg===ti)parts.push(["Berg",1]);if(tf.sieg===ti)parts.push(["Sieg",2]);if(o.breaks>t.breaks)parts.push(["Gegner mehr Breaks",1]);
+  if(tf.berg===ti)parts.push(["Berg",1]);if(tf.sieg===ti)parts.push(["Sieg",2]);if(t.breaks>o.breaks)parts.push(["Mehr Breaks",1]);
   return {n:parts.reduce((s,p)=>s+p[1],0),parts};}
 function tSave(){checkMilestones();save();}
 function addPoints(ti,n){const t=tafel().teams[ti];snap();
@@ -923,7 +923,7 @@ function drawTafel(){
   <div class="gh">Knecht</div>
   <div class="grp"><button class="row ind" data-tool="knecht">${kn?avatar(kn):'<span class="av" style="background:var(--card2);color:var(--ink2)">+</span>'}<span class="g"><span class="t">${kn?esc(nm(kn)):"Kein Knecht"}</span><span class="s">Spielt jeweils beim Team, das Trumpf macht. Zahlt am Schluss den Ø der Runde.</span></span>${CHEV}</button></div>
   ${hasPlayers?(tafelDone(tf)?`<button class="btn p" data-tool="take">Resultat übernehmen → Stände</button>`:`<button class="btn" data-tool="take" aria-disabled="true" style="opacity:.55">Resultat übernehmen → Stände</button><p class="gf" style="text-align:center;margin-top:6px">Geht erst, wenn ein Team ${fmt(tf.target)} Punkte erreicht hat (noch ${fmt(Math.max(0,tf.target-Math.max(...tf.teams.map(tTotal))))} bis zum Ziel).</p>`):""}
-  <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links): Gegner +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>`;}
+  <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links) +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>`;}
 function tafelTap(z,ti){const t=tafel().teams[ti];snap();const d=erase?-1:1;
   if(z==="h")t.h=Math.max(0,t.h+d);else if(z==="f")t.f=Math.max(0,t.f+d);else if(z==="z")t.z=Math.max(0,t.z+d);
   else if(z==="match")t.match=Math.max(0,t.match+d);else if(z==="breaks")t.breaks=Math.max(0,t.breaks+d);
