@@ -254,6 +254,8 @@ button.row:active{background:var(--card2)}
 .sthelp summary{cursor:pointer;font-weight:600;list-style:none;text-align:center;padding:6px}
 .sthelp summary::before{content:"ⓘ ";}
 .sthelp p{margin:4px 4px 0;line-height:1.45}
+.logrow{align-items:flex-start}.logic{flex:none;width:28px;font-size:18px;line-height:1.3}.logt{white-space:normal;line-height:1.35}
+.loglink{display:block;margin:4px auto 0;border:0;background:none;color:var(--tint);font-weight:600;font-size:14px;padding:8px}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .pth{position:relative;border:0;padding:0;aspect-ratio:1;background:var(--card2);border-radius:6px;overflow:hidden}
 .pth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -463,7 +465,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.5";let NEW_VERSION=null;
+const APP_VERSION="2.6";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -481,8 +483,8 @@ setInterval(checkVersion,5*60*1000);setTimeout(checkVersion,1500);
 // Firestore akzeptiert kein "undefined": nur vorhandene Felder senden, Rest via JSON bereinigen
 const pack=()=>{const o={};KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k];});o.updated=new Date().toISOString();return JSON.parse(JSON.stringify(o));};
 function save(){store.set(LS,JSON.stringify(S));
-  if(FB){const w=IS_ADMIN?FB.setDoc(FB.ref,pack()):FB.fs.updateDoc(FB.ref,{tafel:pack().tafel??null});
-    w.catch(()=>toast(IS_ADMIN?"Speichern fehlgeschlagen":"Nur Admins können Stände ändern"));}
+  if(FB){const after=pack();const entries=lastSaved?diffLog(lastSaved,after):[];
+    FB.setDoc(FB.ref,after).then(()=>{writeLog(entries);}).catch(()=>toast("Speichern fehlgeschlagen"));lastSaved=after;}
   render();}
 function setSync(live,txt){const el=document.getElementById("sync");el.classList.toggle("live",!!live);el.querySelector("span").textContent=live?"Live":(txt||"Lokal");}
 // Firebase-Web-Config des Clubs (öffentlich, kein Geheimnis). Wird beim Online-Stellen eingetragen.
@@ -513,8 +515,8 @@ async function initFirebase(){
       else{await fs.setDoc(fs.doc(db,"users",user.uid),{nick:myName()||user.email.split("@")[0],email:user.email,at:Date.now()});}}catch(e){}
     const ref=fs.doc(db,"jasskasse","main");FB={ref,setDoc:fs.setDoc,fs,db};render();
     fs.onSnapshot(ref,snap=>{
-      if(!snap.exists()){if(IS_ADMIN)fs.setDoc(ref,pack());return;}
-      const d=snap.data();KEYS.forEach(k=>{if(d[k])S[k]=d[k];});if(migrate()&&IS_ADMIN)fs.setDoc(ref,pack());
+      if(!snap.exists()){fs.setDoc(ref,pack());lastSaved=pack();return;}
+      const d=snap.data();KEYS.forEach(k=>{if(d[k])S[k]=d[k];});lastSaved=pack();if(migrate()){fs.setDoc(ref,pack());lastSaved=pack();}
       store.set(LS,JSON.stringify(S));setSync(true);render();
     },()=>setSync(false,"Fehler"));
   }catch(e){setSync(false,"Offline");}
@@ -707,7 +709,8 @@ more(){
     <div class="row"><span class="g"><span class="t">${esc(myName()||"–")}${IS_ADMIN?' <span class="adm">Admin</span>':""}</span><span class="s">Angemeldet auf diesem Handy</span></span></div>
     ${IS_ADMIN?`<button class="row" data-act="admins"><span class="g t" style="color:var(--tint)">Mitglieder & Admins</span>${CHEV}</button>`:""}
     <button class="row" data-act="logout"><span class="g t" style="color:var(--red)">Abmelden / anderer Name</span></button></div>
-    ${IS_ADMIN?"":`<p class="gf">Stände ändern, Resultate freigeben und Abende erfassen können nur Admins (Stivo, Hatsch). Die Jasstafel kannst du frei benutzen.</p>`}`:""}
+    <p class="gf">Alle Mitglieder können Stände, Abende und die Kasse ändern. Jede Änderung steht mit Name und Uhrzeit im Änderungsprotokoll.</p>`:""}
+  <div class="gh">Protokoll</div><div class="grp"><button class="row" data-act="log"><span class="g"><span class="t">Änderungsprotokoll</span><span class="s">Wer hat wann was geändert</span></span>${CHEV}</button></div>
   <div class="gh">Einstellungen</div>
   <div class="grp">
     <button class="row" data-act="cfg"><span class="g t">Kontostand &amp; Periode</span>${CHEV}</button>
@@ -1044,6 +1047,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="take"){takeResult();return;}
   if(b.dataset.tool==="stfinal"){finalStaende();return;}
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
+  if(b.dataset.tool==="stlog"){openLog();return;}
   if(b.dataset.pen!==undefined){penaltySheet(+b.dataset.pen);return;}
   if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+tafel().sheet.rounds+") löschen?","Löschen",()=>{const sh=tafel().sheet;sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)tafel().sheet=null;tSave();});return;}
   if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{tafel().sheet=null;tSave();});return;}
@@ -1084,7 +1088,7 @@ function pinPad(title,cb){let v="";
     if(v.length===4){const r=cb(v);if(r===false){v="";show();d.querySelector("#pm").textContent="Falscher PIN – nochmals";try{navigator.vibrate&&navigator.vibrate([30,40,30]);}catch(e){}}}});
   return d;}
 const ADMIN_TXT="Nur Admins (Stivo, Hatsch) können Stände ändern.";
-function requirePin(fn){if(ME){if(IS_ADMIN)return fn();toast(ADMIN_TXT);return;}
+function requirePin(fn){if(ME)return fn(); // alle angemeldeten Mitglieder dürfen ändern (alles wird protokolliert)
   if(unlocked())return fn();
   pinPad("Club-PIN",v=>{if(phash(v)===S.config.pinHash){store.set("jaka_unlock",S.config.pinHash);closeSheet();toast("Entsperrt ✓");fn();return true;}return false;});}
 function pinSettings(){requirePin(()=>{
@@ -1334,7 +1338,8 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
       <button data-tool="stclear" class="danger"><b>⌫</b><span>Leeren</span></button>
     </div>
     <button class="stfinal" data-tool="stfinal"><span class="t1">✓ Abend abschliessen</span><span class="t2">Ergebnis offiziell in die Jasskasse</span></button>
-    <p class="gf" style="text-align:center">${ME&&!IS_ADMIN?"Abschliessen können nur die Admins (Stivo, Hatsch).":"Danach zählt der Abend in der Rangliste."}</p>
+    <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
+    <button class="loglink" data-tool="stlog">📜 Änderungsprotokoll ansehen</button>
     <details class="sthelp"><summary>So wird gerechnet</summary>
       <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Jedes Feld lässt sich antippen und korrigieren.</p></details>`;}
 document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=tafel().sheet;if(!sh)return;
@@ -1369,6 +1374,46 @@ function penaltySheet(focus){const sh=tafel().sheet;if(!sh)return;
   let last=null;d.querySelectorAll("[data-pid]").forEach(i=>i.addEventListener("focus",()=>{last=i;}));
   d.querySelectorAll("[data-qp]").forEach(b=>b.onmousedown=b.ontouchstart=e=>{e.preventDefault();if(!last)return;last.value=fmt((parseFloat(String(last.value).replace(",","."))||0)+ +b.dataset.qp).replace("'","");});
   if(focus!=null&&sh.rows[focus]){const i=d.querySelector(`[data-pid="${sh.rows[focus].id}"]`);if(i){setTimeout(()=>{i.focus();i.select();},250);}}}
+
+
+/* ============ Änderungsprotokoll: jede Änderung an Kasse, Abenden und Ständen ============ */
+// Vergleich alter/neuer Stand -> lesbare Einträge in der Firestore-Sammlung "changelog" (nur anlegen, nie ändern/löschen).
+let lastSaved=null;
+const nmL=id=>{const m=S.members.find(x=>x.id===id);return m?m.name:(id||"?");};
+const cf=v=>"CHF "+fmt(+v||0);
+function diffById(a,b,label,describe,changes){const A=Object.fromEntries((a||[]).map(x=>[x.id,x])),B=Object.fromEntries((b||[]).map(x=>[x.id,x]));const out=[];
+  Object.keys(B).forEach(id=>{if(!A[id])out.push({k:label,t:`${label} hinzugefügt: ${describe(B[id])}`});else{const c=changes(A[id],B[id]);if(c.length)out.push({k:label,t:`${label} geändert (${describe(B[id])}): ${c.join(", ")}`});}});
+  Object.keys(A).forEach(id=>{if(!B[id])out.push({k:label,t:`${label} gelöscht: ${describe(A[id])}`});});return out;}
+function diffLog(a,b){const L=[];
+  L.push(...diffById(a.games,b.games,"Abend",g=>`${g.place||"?"}, ${fdate(g.date)}, Total ${cf(Object.values(g.amounts||{}).reduce((s,v)=>s+(+v||0),0))}`,(x,y)=>{const c=[];
+    if(x.place!==y.place)c.push(`Ort ${x.place} → ${y.place}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);
+    const ids=new Set([...Object.keys(x.amounts||{}),...Object.keys(y.amounts||{})]);ids.forEach(id=>{const p=x.amounts?.[id],q=y.amounts?.[id];if(p!==q)c.push(`${nmL(id)} ${p==null?"–":cf(p)} → ${q==null?"–":cf(q)}`);});
+    const pids=new Set([...Object.keys(x.pen||{}),...Object.keys(y.pen||{})]);pids.forEach(id=>{const p=x.pen?.[id]||0,q=y.pen?.[id]||0;if(p!==q)c.push(`Penalty ${nmL(id)} ${cf(p)} → ${cf(q)}`);});return c;}));
+  L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
+  L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.text} ${cf(e.amount)} am ${fdate(e.date)}`,(x,y)=>{const c=[];if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
+  L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");if((x.carry||0)!==(y.carry||0))c.push(`Übertrag ${cf(x.carry)} → ${cf(y.carry)}`);return c;}));
+  const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k]))L.push({k:"Einstellung",t:`Einstellung «${k}» geändert`});});
+  // Stände (laufender Abend auf der Tafel): Spalten, Felder, Penaltys, Ort/Datum. Punkte auf der Z-Tafel werden nicht protokolliert.
+  const sa=a.tafel&&a.tafel.sheet,sb=b.tafel&&b.tafel.sheet;
+  if(sa||sb){const ra=sa?sa.rounds:0,rb=sb?sb.rounds:0;
+    if(!sb&&sa&&ra){const fin=(b.games||[]).length>(a.games||[]).length;if(!fin)L.push({k:"Stände",t:`Stände geleert (${ra} ${ra===1?"Runde":"Runden"})`});}
+    else if(sb){if(rb>ra)L.push({k:"Stände",t:`Stände: Runde ${rb} übernommen (${sb.rows.filter(r=>r.c[rb-1]).map(r=>`${r.name} ${r.c[rb-1]}`).join(", ")})`});
+      if(rb<ra)L.push({k:"Stände",t:`Stände: Spalte R${ra} gelöscht`});
+      if(sa&&sa.place!==sb.place&&sb.place)L.push({k:"Stände",t:`Stände: Ort → ${sb.place}`});
+      if(sa&&sa.date!==sb.date)L.push({k:"Stände",t:`Stände: Datum → ${fdate(sb.date)}`});
+      const RA=Object.fromEntries((sa?sa.rows:[]).map(r=>[r.id||r.name,r]));
+      sb.rows.forEach(r=>{const o=RA[r.id||r.name];const n=Math.min(ra,rb);
+        for(let i=0;i<n;i++){const p=o?o.c[i]||"":"",q=r.c[i]||"";if(p!==q)L.push({k:"Stände",t:`Stände: ${r.name} R${i+1} ${p||"leer"} → ${q||"leer"}`});}
+        const pp=o&&o.pen||0,qp=r.pen||0;if(pp!==qp)L.push({k:"Penalty",t:`Penalty ${r.name}: ${cf(pp)} → ${cf(qp)}`});});}}
+  return L;}
+function writeLog(entries){if(!entries||!entries.length||!FB)return;const {fs,db}=FB;const at=Date.now();const by=myName()||"?";
+  entries.slice(0,40).forEach((e,i)=>fs.addDoc(fs.collection(db,"changelog"),{at:at+i,by,k:e.k,t:String(e.t).slice(0,600)}).catch(()=>{}));}
+async function openLog(){if(!FB){toast("Protokoll nur online");return;}const {fs,db}=FB;let list=[];
+  try{const q=await fs.getDocs(fs.query(fs.collection(db,"changelog"),fs.orderBy("at","desc"),fs.limit(300)));q.forEach(d=>list.push(d.data()));}catch(e){toast("Protokoll konnte nicht geladen werden");return;}
+  const byDay={};list.forEach(e=>{const d=new Date(e.at).toISOString().slice(0,10);(byDay[d]=byDay[d]||[]).push(e);});
+  const ic={Abend:"🃏",Einzahlung:"💰",Ausgabe:"🧾",Mitglied:"👤",Einstellung:"⚙️",Stände:"📋",Penalty:"🟥"};
+  sheet({title:"Änderungsprotokoll",left:"Schliessen",body:list.length?Object.keys(byDay).sort().reverse().map(d=>`<div class="gh">${fdate(d)}</div><div class="grp">${byDay[d].map(e=>`<div class="row logrow"><span class="logic">${ic[e.k]||"•"}</span><span class="g"><span class="t logt">${esc(e.t)}</span><span class="s">${esc(e.by)} · ${new Date(e.at).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</span></span></div>`).join("")}</div>`).join("")+`<p class="gf">Die letzten 300 Änderungen. Einträge können nicht geändert oder gelöscht werden.</p>`
+    :`<div class="empty-st" style="margin-top:10px">${suitRow(28)}<p><b>Noch keine Änderungen</b><br>Sobald jemand Stände, Abende, Einzahlungen oder Ausgaben ändert, steht es hier, mit Name und Uhrzeit.</p></div>`});}
 
 /* ============ Historie: Abbild jeder übernommenen Z-Tafel ============ */
 // Firestore-Sammlung "tafelhist" (für alle lesbar), offline in localStorage. Gespeichert wird der ganze
@@ -1546,7 +1591,7 @@ document.addEventListener("click",e=>{
   else if(t.dataset.pay)editPayment(t.dataset.pay);
   else{const a=t.dataset.act;
     if(a==="newMember")editMember();else if(a==="players"){view="players";scrollTo(0,0);render();}else if(a==="payments")listPayments();else if(a==="expenses")listExpenses();
-    else if(a==="cfg")editCfg();else if(a==="pin")pinSettings();else if(a==="nick")changeNick();else if(a==="logout")logout();else if(a==="admins")adminList();else if(a==="icloud")icloudSettings();else if(a==="sync")editSync();else if(a==="csv")exportCsv();
+    else if(a==="cfg")editCfg();else if(a==="pin")pinSettings();else if(a==="nick")changeNick();else if(a==="logout")logout();else if(a==="admins")adminList();else if(a==="log")openLog();else if(a==="icloud")icloudSettings();else if(a==="sync")editSync();else if(a==="csv")exportCsv();
     else if(a==="json")download("jasskasse_backup_"+today()+".json",JSON.stringify(pack(),null,2),"application/json");
     else if(a==="reset")requirePin(()=>ask("Alle Daten auf den Stand des Google Sheets zurücksetzen?","Zurücksetzen",()=>{S=structuredClone(SEED);migrate();save();toast("Zurückgesetzt");}));}
 });

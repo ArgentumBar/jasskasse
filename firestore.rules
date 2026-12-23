@@ -7,12 +7,15 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && (request.auth.token.email in ['stivo@jasskasse.invalid', 'mitch@jasskasse.invalid']
       || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('admin', false) == true); }
 
-    // Stände: alle lesen, nur Admins ändern. Die Jasstafel ('tafel') darf jedes Mitglied benutzen.
+    // Kasse, Abende, Stände: alle angemeldeten Mitglieder dürfen ändern (jede Änderung steht im changelog)
     match /jasskasse/{doc} {
+      allow read, create, update: if signedIn();
+    }
+    // Änderungsprotokoll: alle lesen und Einträge anlegen, niemand ändert oder löscht
+    match /changelog/{id} {
       allow read: if signedIn();
-      allow create: if isAdmin();
-      allow update: if isAdmin()
-        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tafel']));
+      allow create: if signedIn() && request.resource.data.t is string && request.resource.data.t.size() <= 600
+        && request.resource.data.by is string && request.resource.data.by.size() <= 24;
     }
     // Konten: Nickname selbst ändern; Admin-Recht vergeben nur Admins
     match /users/{uid} {
