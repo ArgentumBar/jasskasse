@@ -503,7 +503,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9.7";let NEW_VERSION=null;
+const APP_VERSION="2.9.8";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1393,7 +1393,7 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
     <div class="slate stslate">
       <div class="sthead"><span class="stt">Stände</span><span class="stsub">${esc(sh.place||"")}${sh.place?" · ":""}${R} ${R===1?"Runde":"Runden"}</span></div>
       <div class="stscroll"><table class="stb">
-        <thead><tr><th class="nm"></th>${Array.from({length:R},(_,r)=>`<th class="rc">R${r+1}<small>Ø ${fmt1(c.avg[r])}</small></th>`).join("")}<th class="chf">CHF</th></tr></thead>
+        <thead><tr><th class="nm"></th>${Array.from({length:R},(_,r)=>`<th class="rc">R${r+1}<small>Ø ${avgChf(c,r)}</small></th>`).join("")}<th class="chf">CHF</th></tr></thead>
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];const best=o.played&&lo!=null&&lo!==hi&&o.chf===lo,worst=o.played&&hi!=null&&lo!==hi&&o.chf===hi;
           return `<tr class="${o.played?"":"np"}${best?" best":""}${worst?" worst":""}"><th class="nm"><button class="pname" data-pen="${i}">${best?"👑 ":""}${esc(row.name)}${o.pen?`<sup class="pen">+${fmt(o.pen)}</sup>`:""}${worst?" 🏮":""}</button></th>${row.c.map((v,r)=>`<td><button class="tcell" data-stc="${i}:${r}" aria-label="${esc(row.name)} Runde ${r+1}: ${v==="Ø"?"Durchschnitt":v==="–"?"null":v?v+" Striche":"nicht dabei"}">${tallyCell(v)}</button></td>`).join("")}<td class="chf num">${o.played?fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
         <tfoot><tr><th class="nm">Total</th><td colspan="${R}"></td><td class="chf num">${fmt(c.total)}</td></tr></tfoot></table></div>
@@ -1444,7 +1444,7 @@ function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH(
   const draw=()=>{const sh=SH();if(!sh){closeSheet();return;}const c=calcSheet(sh);
     d.querySelector(".hd b").textContent=`Runde ${r+1} von ${sh.rounds}`;
     const sum=sh.rows.reduce((s,row)=>{const v=row.c[r];return s+(+v>0?+v:0);},0);
-    d.querySelector("#redH").innerHTML=`<b>${sum}</b> Striche · Ø ${fmt1(c.avg[r]||0)}`;
+    d.querySelector("#redH").innerHTML=`<b>${sum}</b> Striche · Ø CHF ${avgChf(c,r)}`;
     d.querySelectorAll("[data-rn]").forEach(b=>b.disabled=(r+ +b.dataset.rn)<0||(r+ +b.dataset.rn)>=sh.rounds);
     d.querySelector("#redL").innerHTML=sh.rows.map((row,i)=>{const v=row.c[r]||"";const n=+v>0?+v:0;
       const val=v==="Ø"?'<span class="tavg">Ø</span>':v==="–"||v==="-"?'<span class="tzero">0</span>':n?`<b>${n}</b>`:'<span class="tempty">·</span>';
@@ -1556,6 +1556,8 @@ function openHist(id){const h=(histCache||[]).find(x=>x.id===id);if(!h)return;
 /* ============ Resultat aus Foto erfassen ============ */
 // Tafel-Logik Jassclub²: Zeile = Spieler, Spalte = Runde. Zahl = Striche, "–" = 0 Striche, "Ø" = zahlt den Schnitt
 // der Runde (Durchschnitt aller mit Zahl oder "–"), leer = nicht dabei. 1 Strich = CHF 2 (Tafel-Strichpreis).
+// Schnitt einer Runde in Franken (Striche × Strichpreis, auf 5 Rappen)
+const avgChf=(c,r)=>fmt(Math.round((c.avg[r]||0)*c.price*20)/20);
 function calcSheet(sh){const R=sh.rounds,price=(S.tafel&&S.tafel.strichPreis)||2;
   const avg=[],cnt=[];for(let r=0;r<R;r++){let sum=0,n=0;sh.rows.forEach(row=>{const v=row.c[r];if(v==="–"||v==="-"){n++;}else if(v!==""&&v!=="Ø"&&!isNaN(+v)){sum+=+v;n++;}});avg.push(n?sum/n:0);cnt.push(n);}
   const out=sh.rows.map(row=>{let st=0,played=false;for(let r=0;r<R;r++){const v=row.c[r];if(v==="")continue;played=true;if(v==="Ø")st+=avg[r];else if(v==="–"||v==="-")st+=0;else if(!isNaN(+v))st+=+v;}
@@ -1592,7 +1594,7 @@ async function resultSheet(photoId,localSrc){
         <label class="row"><span class="t">Ort</span><input class="in" data-f="place" value="${esc(sh.place)}" placeholder="z.B. Gartenhaus"></label></div>
       <div class="gh">Striche pro Runde · Zahl, – (0), Ø (Schnitt) oder leer (nicht dabei)</div>
       <div class="qk"><span>Feld wählen, dann:</span><button data-q="Ø">Ø</button><button data-q="–">–</button><button data-q="">leer</button></div>
-      <div class="rtab scroll"><table class="rt"><thead><tr><th>Spieler</th>${Array.from({length:sh.rounds},(_,r)=>`<th>R${r+1}<small data-avg="${r}">Ø ${fmt1(c.avg[r])}</small></th>`).join("")}<th>Tafel CHF</th><th>Berechnet</th></tr></thead>
+      <div class="rtab scroll"><table class="rt"><thead><tr><th>Spieler</th>${Array.from({length:sh.rounds},(_,r)=>`<th>R${r+1}<small data-avg="${r}">Ø ${avgChf(c,r)}</small></th>`).join("")}<th>Tafel CHF</th><th>Berechnet</th></tr></thead>
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];return `<tr data-row="${i}" class="${o.warn?"wn":""}${o.played?"":" np"}"><td>${esc(row.name)}${row.id?"":' <span class="tag">Gast</span>'}</td>
           ${row.c.map((v,r)=>`<td><input class="cell" data-i="${i}" data-r="${r}" value="${esc(v)}" inputmode="text" autocomplete="off" maxlength="4"></td>`).join("")}
           <td><input class="cell w" data-wi="${i}" value="${esc(row.w)}" inputmode="decimal" placeholder="–"></td>
@@ -1605,7 +1607,7 @@ async function resultSheet(photoId,localSrc){
     bd.querySelectorAll("[data-f]").forEach(x=>x.oninput=()=>{sh[x.dataset.f]=x.value;});
     // Ergebnisse live nachrechnen, ohne die Tabelle neu aufzubauen (Fokus bleibt beim Tippen erhalten)
     const upd=()=>{const c=calcSheet(sh);
-      bd.querySelectorAll("[data-avg]").forEach(e=>e.textContent="Ø "+fmt1(c.avg[+e.dataset.avg]));
+      bd.querySelectorAll("[data-avg]").forEach(e=>e.textContent="Ø "+avgChf(c,+e.dataset.avg));
       c.out.forEach((o,i)=>{const tr=bd.querySelector(`[data-row="${i}"]`);if(!tr)return;tr.classList.toggle("wn",o.warn);tr.classList.toggle("np",!o.played);
         bd.querySelector(`[data-cc="${i}"]`).textContent=o.played?(o.warn?"⚠️ ":o.info?"ℹ️ ":"")+fmt(o.chf):"–";});
       bd.querySelector("[data-tot]").textContent=fmt(c.total);
