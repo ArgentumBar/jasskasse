@@ -286,7 +286,8 @@ html[data-theme=light] .wm-logo{opacity:.045}html[data-theme=light] .wm-suits{op
 .redv{width:34px;flex:none;text-align:center;font-size:20px}.redv b{font-weight:700}
 .redq{display:flex;gap:3px;flex:none;margin-left:2px}.redq button{width:30px;height:34px;border:0;border-radius:9px;background:var(--card2);color:var(--ink2);font-weight:700;font-size:15px}.redq button.on{background:var(--tint);color:#fff}
 .setg{padding:4px 0}.setl{padding:10px 14px}.setl+.setl{border-top:.5px solid var(--sep)}.setl .t{display:block;font-weight:600;margin-bottom:8px}
-.setseg{margin:0}.setseg button{font-size:14px}
+.setseg{margin:0}.setseg button{font-size:14px}.setsub{display:block;margin-top:7px;font-size:13px;color:var(--ink2)}
+.stpr{display:flex;align-items:center;gap:14px}.stpr button{width:44px;height:40px;border:0;border-radius:12px;background:var(--card2);color:var(--ink);font-size:22px}.stpr b{min-width:90px;text-align:center;font-size:19px}
 html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl] #view,html[data-size=xl] .sheet .bd{zoom:1.25}
 .stq{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 2px}.stq button{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:22px 8px;display:flex;flex-direction:column;gap:4px;align-items:center}.stq b{font-size:20px}.stq span{color:var(--ink2);font-size:14px}.stq button:active{background:var(--tint);color:#fff}
 .sted{padding:8px 4px 0}
@@ -515,7 +516,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.1";let NEW_VERSION=null;
+const APP_VERSION="3.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -634,7 +635,7 @@ function balances(){
 
 /* ============ Views ============ */
 /* ============ Persönliche Einstellungen (pro Handy) ============ */
-const PREF={get theme(){return store.get("jaka_theme")||"dark"},get size(){return store.get("jaka_size")||"n"},get start(){return store.get("jaka_start")||"rank"},get wake(){return store.get("jaka_wake")!=="0"}};
+const PREF={get theme(){return store.get("jaka_theme")||"dark"},get size(){return store.get("jaka_size")||"n"},get start(){return store.get("jaka_start")||"rank"},get wake(){return store.get("jaka_wake")!=="0"},get badge(){return store.get("jaka_badge")!=="0"}};
 const darkMQ=matchMedia("(prefers-color-scheme: dark)");
 function applyTheme(){const th=PREF.theme==="auto"?(darkMQ.matches?"dark":"light"):PREF.theme;document.documentElement.dataset.theme=th;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",th==="dark"?"#0b110e":"#f2f2f7");
@@ -657,7 +658,24 @@ function settingsSheet(){
     <div class="gh">Beim Jassen</div>
     <div class="grp"><div class="row"><span class="g"><span class="t">Bildschirm wach halten</span><span class="s">Solange die Tafel offen ist, geht das Display nicht aus</span></span><button class="tog ${PREF.wake?"on":""}" data-pw aria-label="Bildschirm wach halten"></button></div>
       <div class="row"><span class="g"><span class="t">Tisch-Modus</span><span class="s">Oberes Z steht auf dem Kopf – Handy in der Tischmitte</span></span><button class="tog ${tisch?"on":""}" data-pt aria-label="Tisch-Modus"></button></div></div>
-    <p class="gf">Diese Einstellungen gelten nur auf diesem Handy. Jedes Mitglied stellt sie für sich ein.</p>`});
+    <div class="gh">Chat</div>
+    <div class="grp"><div class="row"><span class="g"><span class="t">Zähler auf dem App-Symbol</span><span class="s">Anzahl neuer Nachrichten auf dem Home-Bildschirm</span></span><button class="tog ${PREF.badge?"on":""}" data-pb aria-label="Zähler auf dem App-Symbol"></button></div></div>
+    <p class="gf">Diese Einstellungen gelten nur auf diesem Handy. Jedes Mitglied stellt sie für sich ein.</p>
+    <div class="gh" style="margin-top:26px">🃏 Club-Einstellungen · für alle</div>
+    <div class="grp setg"><div class="setl"><span class="t">Standard-Zielpunktzahl</span><div class="seg setseg" data-ck="target">${[1000,2000,2500,3000,4000].map(n=>`<button data-cv="${n}" class="${CLUB.target===n?"on":""}">${fmt(n)}</button>`).join("")}</div>
+        <span class="s setsub">Gilt für jede neue Tafel. Pro Spiel weiterhin oben auf der Tafel änderbar.</span></div>
+      <div class="setl"><span class="t">Strichpreis</span><div class="stpr"><button data-pp="-0.5" aria-label="Strichpreis tiefer">−</button><b id="ppv">CHF ${fmt(S.tafel.strichPreis||2)}</b><button data-pp="0.5" aria-label="Strichpreis höher">+</button></div>
+        <span class="s setsub">Was jeder Spieler pro Strich des Gegners bezahlt. Gilt für die laufenden Stände und alle neuen Runden.</span></div>
+      <div class="setl"><span class="t">Reihenfolge in den Ständen</span><div class="seg setseg" data-ck="order"><button data-cv="club" class="${CLUB.order==="club"?"on":""}">Mitglieder-Liste</button><button data-cv="alpha" class="${CLUB.order==="alpha"?"on":""}">Alphabetisch</button></div></div></div>
+    <div class="grp" style="margin-top:12px"><div class="row"><span class="g"><span class="t">🚬 Raucher-Meldung</span><span class="s">«Achtung, es wird geraucht!» auf allen Handys, wenn ein Team den Berg bekommt</span></span><button class="tog ${CLUB.smoke?"on":""}" data-cs aria-label="Raucher-Meldung beim Berg"></button></div></div>
+    <p class="gf">Club-Einstellungen ändern die App für alle Mitglieder und stehen im Änderungsprotokoll.</p>`});
+  d.querySelectorAll("[data-ck]").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("[data-cv]");if(!b)return;const k=g.dataset.ck,v=k==="target"?+b.dataset.cv:b.dataset.cv;
+    S.config[k]=v;g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    if(k==="order"){const sh=tafel().sheet;sortRows(sh);}
+    save();toast(k==="target"?`Standard-Ziel: ${fmt(v)} Punkte`:v==="alpha"?"Stände alphabetisch":"Stände nach Mitglieder-Liste");}));
+  d.querySelectorAll("[data-pp]").forEach(b=>b.onclick=()=>{const tf=tafel();const v=Math.max(0.5,Math.min(20,Math.round(((tf.strichPreis||2)+ +b.dataset.pp)*2)/2));tf.strichPreis=v;d.querySelector("#ppv").textContent="CHF "+fmt(v);save();});
+  d.querySelector("[data-cs]").onclick=e=>{S.config.smoke=!CLUB.smoke;e.currentTarget.classList.toggle("on",CLUB.smoke);save();};
+  d.querySelector("[data-pb]").onclick=e=>{const on=!PREF.badge;store.set("jaka_badge",on?"1":"0");e.currentTarget.classList.toggle("on",on);updUnread();};
   d.querySelectorAll(".setseg").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("[data-pv]");if(!b)return;
     store.set("jaka_"+g.dataset.pk,b.dataset.pv);g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));applyTheme();render();}));
   d.querySelector("[data-pw]").onclick=e=>{const on=!PREF.wake;store.set("jaka_wake",on?"1":"0");e.currentTarget.classList.toggle("on",on);updWake();};
@@ -666,9 +684,14 @@ let view=["rank","games","tafel","chat"].includes(PREF.start)?PREF.start:"rank";
 const TITLES={rank:"Rangliste",games:"Jassabende",players:"Spieler",tafel:"Jasstafel",more:"Mehr",photos:"Bilder",chat:"Alpäbuebe Chat"};
 // Berg-Ritual: sobald ein Team als erstes den Berg erreicht -> "Achtung, es wird geraucht!"
 let prevBerg;
+// Club-Einstellungen (für alle gleich, werden synchronisiert)
+const CLUB={get target(){return +(S.config&&S.config.target)||3000},get smoke(){return !(S.config&&S.config.smoke===false)},get order(){return (S.config&&S.config.order)||"club"}};
+function sortRows(sh){if(!sh||!sh.rows)return;const ord=S.members.map(m=>m.id);
+  if(CLUB.order==="alpha")sh.rows.sort((a,b)=>String(a.name||nm(a.id)).localeCompare(String(b.name||nm(b.id)),"de"));
+  else sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));}
 function bergCheck(){const tf=S.tafel;const b=tf&&tf.berg!=null?tf.berg:null;
   if(prevBerg===undefined){prevBerg=b;return;}
-  if(b!=null&&prevBerg==null){const t=tf.teams[b];showSmoke(t.players&&t.players.length?t.players.map(nm).join(" & "):t.name,tf.target/2);}
+  if(b!=null&&prevBerg==null&&CLUB.smoke){const t=tf.teams[b];showSmoke(t.players&&t.players.length?t.players.map(nm).join(" & "):t.name,tf.target/2);}
   prevBerg=b;}
 function showSmoke(team,berg){document.querySelector(".smoke")?.remove();
   const d=document.createElement("div");d.className="smoke";
@@ -802,7 +825,7 @@ more(){
   <div class="gh">Protokoll</div><div class="grp"><button class="row" data-act="log"><span class="g"><span class="t">Änderungsprotokoll</span><span class="s">Wer hat wann was geändert</span></span>${CHEV}</button></div>
   <div class="gh">Einstellungen</div>
   <div class="grp">
-    <button class="row" data-act="settings"><span class="g"><span class="t">⚙️ Persönliche Einstellungen</span><span class="s">Design hell/dunkel, Schriftgrösse, Startseite</span></span>${CHEV}</button>
+    <button class="row" data-act="settings"><span class="g"><span class="t">⚙️ Einstellungen</span><span class="s">Design, Schrift, Startseite · Club: Ziel, Strichpreis, Reihenfolge</span></span>${CHEV}</button>
     <button class="row" data-act="cfg"><span class="g t">Kontostand &amp; Periode</span>${CHEV}</button>
     <button class="row" data-act="icloud"><span class="g t">iCloud-Alben</span><span class="v v2">${Object.values((S.config.icloud)||{}).filter(Boolean).length}/2</span>${CHEV}</button>
     <button class="row" data-act="pin"><span class="g t">Club-PIN</span><span class="v v2">${S.config.pinHash?"Aktiv":"Aus"}</span>${CHEV}</button>
@@ -1001,7 +1024,7 @@ function exportCsv(){const ms=S.members,head=["Datum","Ort",...ms.map(m=>m.name)
 // wer am Ende mehr Breaks hat, bekommt 1 Strich zusätzlich. Jeder Strich kostet die Gegner je CHF 2 (einstellbar).
 const newTeam=n=>({name:n,players:[],h:0,f:0,z:0,rest:0,match:0,konter:0,breaks:0});
 function tafel(){
-  if(!S.tafel)S.tafel={target:3000,strichPreis:2,teams:[newTeam("Team A"),newTeam("Team B")],berg:null,sieg:null};
+  if(!S.tafel)S.tafel={target:CLUB.target,strichPreis:2,teams:[newTeam("Team A"),newTeam("Team B")],berg:null,sieg:null};
   const tf=S.tafel;if(tf.strichPreis==null)tf.strichPreis=2;if(tf.berg===undefined)tf.berg=null;if(tf.sieg===undefined)tf.sieg=null;
   tf.teams.forEach(t=>{t.players??=[];t.konter??=0;});return tf;}
 const tTotal=t=>t.h*100+t.f*50+t.z*20+t.rest;
@@ -1190,7 +1213,7 @@ function matchSheet(ti,kind){const t=tafel().teams[ti];const K=kind==="konter";
     t.h+=Math.floor(257*f/100);let r=(257*f)%100;t.f+=Math.floor(r/50);r%=50;t.z+=Math.floor(r/20);t.rest+=r%20;while(t.rest>=20){t.rest-=20;t.z++;}
     tSave();toast((K?"Kontermatch":"Match")+" "+["einfach","zweifach","dreifach"][f-1]+" · +"+fmt(257*f));});
   d.querySelector(".c").onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove();};document.body.appendChild(d);}
-function resetTafel(){const tf=tafel();tf.teams=tf.teams.map(t=>({...newTeam(t.name),players:t.players}));tf.berg=null;tf.sieg=null;}
+function resetTafel(){const tf=tafel();tf.target=CLUB.target;tf.teams=tf.teams.map(t=>({...newTeam(t.name),players:t.players}));tf.berg=null;tf.sieg=null;}
 
 /* ============ Club-PIN ============ */
 // Schützt Erfassen/Ändern vor Versehen und Fremden mit dem Link. Kein Ersatz für echte Logins.
@@ -1429,7 +1452,7 @@ function takeResult(){const tf=tafel();const st=settle();
     snap();if(!tf.sheet)tf.sheet={rounds:0,rows:[],date:today(),place:""};const sh=tf.sheet;
     saveHist({round:sh.rounds+1,date:sh.date||today(),place:sh.place||"",col,st:{a:st.s[0].n,b:st.s[1].n},tafel:JSON.parse(JSON.stringify(tf,(k,v)=>k==="sheet"?undefined:v))});
     Object.keys(col).forEach(id=>{if(!sh.rows.find(r=>r.id===id))sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});});
-    const ord=S.members.map(m=>m.id);sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));
+    sortRows(sh);
     sh.rounds++;sh.rows.forEach(r=>r.c.push(col[r.id]||""));
     resetTafel();tafelTab="st";store.set("jaka_ttab","st");tSave();toast(`Runde ${sh.rounds} in die Stände übernommen ✓`);});}
 function drawStaende(){const tf=tafel();const sh=tf.sheet;
@@ -1517,7 +1540,7 @@ function addPlayerSheet(){const sh=tafel().sheet;if(!sh)return;const have=new Se
   const list=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)).filter(m=>!have.has(m.id));
   const d=sheet({title:"Spieler hinzufügen",body:list.length?`<div class="grp" style="margin-top:6px">${list.map(m=>`<button class="row ind" data-addp="${m.id}">${avatar(m.id)}<span class="g t">${esc(m.name)}${m.active?"":' <span class="s">(passiv)</span>'}</span><span class="v" style="color:var(--tint);font-weight:700">＋</span></button>`).join("")}</div><p class="gf">Leere Felder heissen «nicht dabei» und zählen nicht für den Ø.</p>`:'<p class="gf" style="margin:14px 4px">Alle Mitglieder stehen schon in den Ständen.</p>'});
   d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const sh=tafel().sheet;if(!sh)return;const id=b.dataset.addp;if(sh.rows.some(x=>x.id===id)){closeSheet();return;}sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
-    const ord=S.members.map(m=>m.id);sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));closeSheet();tSave();toast(nm(id)+" hinzugefügt");});}
+    sortRows(sh);closeSheet();tSave();toast(nm(id)+" hinzugefügt");});}
 /* ============ Penalty in den Ständen ============ */
 function penaltySheet(focus){const sh=tafel().sheet;if(!sh)return;
   // alle aktiven Mitglieder anbieten; wer noch nicht in den Ständen steht, wird beim Speichern ergänzt
@@ -1527,7 +1550,7 @@ function penaltySheet(focus){const sh=tafel().sheet;if(!sh)return;
       d.querySelectorAll("[data-pid]").forEach(inp=>{const id=inp.dataset.pid;const v=Math.max(0,Math.round((parseFloat(String(inp.value).replace(",","."))||0)*20)/20);
         let r=sh.rows.find(x=>x.id===id);if(!r&&v){r={id,name:nm(id),c:Array(sh.rounds).fill(""),w:""};sh.rows.push(r);}
         if(r){if(v)r.pen=v;else delete r.pen;}});
-      const ord=S.members.map(m=>m.id);sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));
+      sortRows(sh);
       closeSheet();tSave();toast("Penaltys gespeichert ✓");},
     body:`<p class="gf" style="margin:6px 4px 10px">Betrag in CHF. Er erscheint hellrot beim Namen und wird zum Total dazugezählt, zählt aber nicht für den Ø. Leer oder 0 = keine Penalty.</p>
     <div class="grp">${ids.map(id=>`<label class="row ind">${avatar(id)}<span class="g t">${esc(nm(id))}</span><span class="penin"><span>CHF</span><input class="in" data-pid="${id}" type="text" inputmode="decimal" value="${cur(id)}" placeholder="0"></span></label>`).join("")}</div>
@@ -1554,7 +1577,10 @@ function diffLog(a,b){const L=[];
   L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.text} ${cf(e.amount)} am ${fdate(e.date)}`,(x,y)=>{const c=[];if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");if((x.carry||0)!==(y.carry||0))c.push(`Übertrag ${cf(x.carry)} → ${cf(y.carry)}`);return c;}));
-  const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k]))L.push({k:"Einstellung",t:`Einstellung «${k}» geändert`});});
+  const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
+      const lbl={target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
+      L.push({k:"Einstellung",t:lbl||`Einstellung «${k}» geändert`});}});
+  if(a.tafel&&b.tafel&&(a.tafel.strichPreis||2)!==(b.tafel.strichPreis||2))L.push({k:"Einstellung",t:`Strichpreis CHF ${fmt(a.tafel.strichPreis||2)} → CHF ${fmt(b.tafel.strichPreis||2)}`});
   // Stände (laufender Abend auf der Tafel): Spalten, Felder, Penaltys, Ort/Datum. Punkte auf der Z-Tafel werden nicht protokolliert.
   const sa=a.tafel&&a.tafel.sheet,sb=b.tafel&&b.tafel.sheet;
   if(sa||sb){const ra=sa?sa.rounds:0,rb=sb?sb.rounds:0;
@@ -1714,7 +1740,7 @@ function updUnread(){if(!chatMsgs)return;
   if(!since&&chatMsgs.length){store.set("jaka_chatread",String(Math.max(...chatMsgs.map(m=>m.at||0))));}
   const n=since?chatMsgs.filter(m=>(m.at||0)>since&&m.u!==me).length:0;
   const tb=document.querySelector('#tabs [data-v="chat"]');if(tb){let b=tb.querySelector(".tbadge");if(n){if(!b){b=document.createElement("span");b.className="tbadge";tb.appendChild(b);}b.textContent=n>99?"99+":n;}else if(b)b.remove();}
-  try{if(navigator.setAppBadge){n?navigator.setAppBadge(n):navigator.clearAppBadge();}}catch(e){}}
+  try{if(navigator.setAppBadge){(n&&PREF.badge)?navigator.setAppBadge(n):navigator.clearAppBadge();}}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)updUnread();});
 document.addEventListener("click",e=>{if(e.target.closest("[data-badgeask]"))askBadge();});
 async function askBadge(){try{const p=await Notification.requestPermission();toast(p==="granted"?"Zähler aufs App-Icon ist aktiv ✓":"Ohne Erlaubnis kann das Handy keinen Zähler anzeigen");updUnread();render();}catch(e){toast("Geht auf diesem Gerät nicht");}}
