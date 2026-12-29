@@ -503,7 +503,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9.8";let NEW_VERSION=null;
+const APP_VERSION="2.9.9";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1121,7 +1121,11 @@ function assignBS(k,i){const tf=tafel(),tn=j=>tf.teams[j].players.map(nm).join("
   const L=k==="berg"?{w:"Berg",ic:"⛰",st:"den Berg-Strich"}:{w:"Sieg",ic:"🏆",st:"die 2 Sieg-Striche"};
   const apply=v=>{snap();tafel()[k]=v;tSave();toast(v===i?`${L.ic} ${L.w} für ${tn(i)}`:`${L.w} entfernt`);};
   if(tf[k]===i){apply(null);return;}
-  if(tf[k]!=null){ask(`${L.w} wirklich wechseln?\n${L.ic} Er gehört zurzeit ${tn(tf[k])}.\nDanach bekommt ${tn(i)} ${L.st}.`,`${L.w} zu ${tn(i)} wechseln`,()=>apply(i));return;}
+  // Warnung, wenn die nötige Punktzahl (Berg = halbes Ziel, Sieg = Ziel) noch nicht erreicht ist
+  const need=k==="berg"?tf.target/2:tf.target,have=tTotal(tf.teams[i]),short=have<need;
+  const warn=short?`⚠️ ${tn(i)} ${tf.teams[i].players.length>1?"haben":"hat"} erst ${fmt(have)} von ${fmt(need)} Punkten – der ${L.w} ist noch nicht erreicht.`:"";
+  if(tf[k]!=null){ask(`${L.w} wirklich wechseln?\n${L.ic} Er gehört zurzeit ${tn(tf[k])}.\nDanach bekommt ${tn(i)} ${L.st}.${warn?"\n\n"+warn:""}`,`${L.w} zu ${tn(i)} wechseln`,()=>apply(i));return;}
+  if(short){ask(`${L.w} trotzdem schreiben?\n${warn}`,`${L.w} trotzdem schreiben`,()=>apply(i));return;}
   apply(i);}
 // Stöck: einfach (20) oder doppelt (40) schreiben
 function stoeckSheet(i){const tf=tafel(),tn=tf.teams[i].players.map(nm).join(" & ")||tf.teams[i].name;
