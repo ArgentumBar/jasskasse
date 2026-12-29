@@ -268,6 +268,18 @@ button.row:active{background:var(--card2)}
 .tally{display:block;overflow:visible}.tally path{stroke:#f4f1e8;stroke-width:2.2;stroke-linecap:round;fill:none}
 .tavg{font:700 25px/1 Caveat,cursive;color:#ffd76a}.tzero{font:700 25px/1 Caveat,cursive;color:rgba(244,241,232,.55)}.tempty{color:rgba(244,241,232,.25);font-size:18px}
 .tnum{display:block;font:600 13px/1 Caveat,cursive;color:rgba(244,241,232,.7);margin-top:1px}
+.red{padding:4px 0 0}
+.rednav{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px}
+.rednav button{width:44px;height:40px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font-size:24px}.rednav button:disabled{opacity:.3}
+.rednav span{font-size:15px;color:var(--ink2)}.rednav b{color:var(--ink);font-size:17px}
+.redl{padding:0;overflow:hidden}
+.redr{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--sep)}.redr:last-child{border-bottom:0}
+.redr.foc{background:rgba(100,160,255,.12)}
+.rednm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.rednm span:first-child{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.redt{height:16px;display:flex;align-items:center}.redt svg{height:16px;width:auto}
+.rpm{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:var(--card2);color:var(--ink);font:500 24px/1 system-ui,sans-serif}.rpm.p{background:var(--tint);color:#fff}.rpm:active{transform:scale(.93)}
+.redv{width:34px;flex:none;text-align:center;font-size:20px}.redv b{font-weight:700}
+.redq{display:flex;gap:3px;flex:none;margin-left:2px}.redq button{width:30px;height:34px;border:0;border-radius:9px;background:var(--card2);color:var(--ink2);font-weight:700;font-size:15px}.redq button.on{background:var(--tint);color:#fff}
 .sted{padding:8px 4px 0}
 .stedview{min-height:120px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 140% at 30% 0%,#3d4f47,#26332e);border:7px solid #8a5a2b;border-radius:16px;margin-bottom:14px;padding:14px}
 .stedview .tally{transform:scale(2.1);transform-origin:center}
@@ -488,7 +500,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9";let NEW_VERSION=null;
+const APP_VERSION="2.9.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1077,8 +1089,8 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stlog"){openLog();return;}
   if(b.dataset.tool==="stnew"){snap();tafel().sheet={rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))};tSave();toast("Stände angelegt – Striche direkt eintragen");return;}
-  if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);strokeEditor(i,r);return;}
-  if(b.dataset.tool==="stround"){const sh=tafel().sheet;snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));tSave();toast(`Runde ${sh.rounds} hinzugefügt`);return;}
+  if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);const sh=tafel().sheet;roundEditor(r,sh&&sh.rows[i]&&sh.rows[i].id);return;}
+  if(b.dataset.tool==="stround"){const sh=tafel().sheet;snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));tSave();roundEditor(sh.rounds-1);return;}
   if(b.dataset.tool==="stplayer"){addPlayerSheet();return;}
   if(b.dataset.pen!==undefined){penaltySheet(+b.dataset.pen);return;}
   if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+tafel().sheet.rounds+") löschen?","Löschen",()=>{const sh=tafel().sheet;sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)tafel().sheet=null;tSave();});return;}
@@ -1400,32 +1412,43 @@ function tallySvg(n){n=Math.max(0,n|0);if(!n)return "";const g=Math.ceil(n/5),pe
     if(c===5)s+=`<path d="M${x0} ${y0+gh-4}L${x0+gw} ${y0+4}"/>`;}
   return `<svg class="tally" viewBox="-1 -1 ${W+2} ${H+2}" width="${W+2}" height="${H+2}" aria-hidden="true">${s}</svg>`;}
 const tallyCell=v=>v==="Ø"?'<span class="tavg">Ø</span>':(v==="–"||v==="-")?'<span class="tzero">–</span>':(+v>0?`${tallySvg(+v)}${+v>=10?`<small class="tnum">${+v}</small>`:""}`:'<span class="tempty">·</span>');
-function strokeEditor(i,r){const sh=tafel().sheet;if(!sh||!sh.rows[i])return;const row=sh.rows[i];
-  const d=sheet({title:`${row.name} · Runde ${r+1}`,left:"Schliessen",right:"Fertig",onRight:()=>closeSheet(),body:`<div class="sted">
-      <div class="stedview" id="stedV"></div>
-      <div class="stedpm"><button class="pm" data-pm="-1" aria-label="Ein Strich weniger">−</button><span class="stedn" id="stedN"></span><button class="pm" data-pm="1" aria-label="Ein Strich mehr">+</button></div>
-      <div class="stedq"><button data-sv="–">– null</button><button data-sv="Ø">Ø Schnitt</button><button data-sv="">nicht dabei</button></div>
-      <p class="gf" style="text-align:center">1 Strich = CHF ${fmt(calcSheet(sh).price)}. Änderungen werden sofort gespeichert.</p></div>`});
-  const cur=()=>row.c[r]||"";
-  const show=()=>{const v=cur();const n=+v>0?+v:0;d.querySelector("#stedV").innerHTML=v==="Ø"?'<span class="tavg big">Ø</span>':v==="–"?'<span class="tzero big">–</span>':n?tallySvg(n):'<span class="tempty big">nicht dabei</span>';
-    d.querySelector("#stedN").textContent=v==="Ø"?"Ø":v==="–"?"0":n?`${n} ${n===1?"Strich":"Striche"}`:"–";
-    d.querySelectorAll("[data-sv]").forEach(b=>b.classList.toggle("on",b.dataset.sv===v));};
-  const set=v=>{snap();row.c[r]=v;tSave();show();};
-  d.querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{const v=cur();let n=+v>0?+v:0;n=Math.max(0,n+ +b.dataset.pm);set(n?String(n):"–");});
-  d.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>set(b.dataset.sv));show();}
+// Ganze Runde als Übersicht bearbeiten. WICHTIG: Stände bei jedem Klick frisch holen –
+// ein Live-Update aus Firebase ersetzt das Objekt, alte Verweise würden ins Leere schreiben.
+function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH().rounds)return;
+  const d=sheet({title:`Runde ${r+1}`,left:"Schliessen",right:"Fertig",onRight:()=>closeSheet(),body:`<div class="red">
+      <div class="rednav"><button data-rn="-1" aria-label="Vorherige Runde">‹</button><span id="redH"></span><button data-rn="1" aria-label="Nächste Runde">›</button></div>
+      <div class="grp redl" id="redL"></div>
+      <p class="gf">Tippe − / + für Striche. <b>Ø</b> = Schnitt (Knecht), <b>–</b> = null, <b>·</b> = nicht dabei. Jede Änderung wird sofort gespeichert und protokolliert.</p></div>`});
+  const draw=()=>{const sh=SH();if(!sh){closeSheet();return;}const c=calcSheet(sh);
+    d.querySelector(".hd b").textContent=`Runde ${r+1} von ${sh.rounds}`;
+    const sum=sh.rows.reduce((s,row)=>{const v=row.c[r];return s+(+v>0?+v:0);},0);
+    d.querySelector("#redH").innerHTML=`<b>${sum}</b> Striche · Ø ${fmt1(c.avg[r]||0)}`;
+    d.querySelectorAll("[data-rn]").forEach(b=>b.disabled=(r+ +b.dataset.rn)<0||(r+ +b.dataset.rn)>=sh.rounds);
+    d.querySelector("#redL").innerHTML=sh.rows.map((row,i)=>{const v=row.c[r]||"";const n=+v>0?+v:0;
+      const val=v==="Ø"?'<span class="tavg">Ø</span>':v==="–"||v==="-"?'<span class="tzero">0</span>':n?`<b>${n}</b>`:'<span class="tempty">·</span>';
+      return `<div class="redr${row.id===focusId?" foc":""}" data-ri="${i}">
+        <div class="rednm"><span>${esc(row.name)}</span><span class="redt">${n?tallySvg(Math.min(n,20)):""}</span></div>
+        <button class="rpm" data-d="-1" aria-label="${esc(row.name)} ein Strich weniger">−</button><span class="redv">${val}</span><button class="rpm p" data-d="1" aria-label="${esc(row.name)} ein Strich mehr">+</button>
+        <span class="redq"><button data-v="Ø" class="${v==="Ø"?"on":""}">Ø</button><button data-v="–" class="${v==="–"||v==="-"?"on":""}">–</button><button data-v="" class="${v===""?"on":""}">·</button></span></div>`;}).join("");};
+  const setV=(id,fn)=>{const sh=SH();const row=sh&&sh.rows.find(x=>x.id===id);if(!row)return;snap();while(row.c.length<sh.rounds)row.c.push("");row.c[r]=fn(row.c[r]||"");focusId=id;tSave();draw();};
+  d.addEventListener("click",e=>{const nav=e.target.closest("[data-rn]");if(nav){r+= +nav.dataset.rn;draw();return;}
+    const rowEl=e.target.closest("[data-ri]");if(!rowEl)return;const id=SH().rows[+rowEl.dataset.ri].id;
+    const pm=e.target.closest("[data-d]");if(pm){setV(id,v=>{const n=Math.max(0,(+v>0?+v:0)+ +pm.dataset.d);return n?String(n):"–";});return;}
+    const q=e.target.closest("[data-v]");if(q)setV(id,()=>q.dataset.v);});
+  draw();}
 
 /* ============ Spieler zu den Ständen hinzufügen (von Hand geführt) ============ */
 function addPlayerSheet(){const sh=tafel().sheet;if(!sh)return;const have=new Set(sh.rows.map(r=>r.id));
   const list=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)).filter(m=>!have.has(m.id));
   const d=sheet({title:"Spieler hinzufügen",body:list.length?`<div class="grp" style="margin-top:6px">${list.map(m=>`<button class="row ind" data-addp="${m.id}">${avatar(m.id)}<span class="g t">${esc(m.name)}${m.active?"":' <span class="s">(passiv)</span>'}</span><span class="v" style="color:var(--tint);font-weight:700">＋</span></button>`).join("")}</div><p class="gf">Leere Felder heissen «nicht dabei» und zählen nicht für den Ø.</p>`:'<p class="gf" style="margin:14px 4px">Alle Mitglieder stehen schon in den Ständen.</p>'});
-  d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const id=b.dataset.addp;sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
+  d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const sh=tafel().sheet;if(!sh)return;const id=b.dataset.addp;if(sh.rows.some(x=>x.id===id)){closeSheet();return;}sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
     const ord=S.members.map(m=>m.id);sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));closeSheet();tSave();toast(nm(id)+" hinzugefügt");});}
 /* ============ Penalty in den Ständen ============ */
 function penaltySheet(focus){const sh=tafel().sheet;if(!sh)return;
   // alle aktiven Mitglieder anbieten; wer noch nicht in den Ständen steht, wird beim Speichern ergänzt
   const ids=[...new Set([...sh.rows.map(r=>r.id).filter(Boolean),...S.members.filter(m=>m.active).map(m=>m.id)])];
   const cur=id=>{const r=sh.rows.find(x=>x.id===id);return r&&r.pen?r.pen:"";};
-  const d=sheet({title:"Penalty vergeben",right:"Sichern",onRight:()=>{snap();
+  const d=sheet({title:"Penalty vergeben",right:"Sichern",onRight:()=>{snap();const sh=tafel().sheet;if(!sh){closeSheet();return;}
       d.querySelectorAll("[data-pid]").forEach(inp=>{const id=inp.dataset.pid;const v=Math.max(0,Math.round((parseFloat(String(inp.value).replace(",","."))||0)*20)/20);
         let r=sh.rows.find(x=>x.id===id);if(!r&&v){r={id,name:nm(id),c:Array(sh.rounds).fill(""),w:""};sh.rows.push(r);}
         if(r){if(v)r.pen=v;else delete r.pen;}});
