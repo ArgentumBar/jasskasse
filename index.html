@@ -294,6 +294,11 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ink3);border-top-color:var(--tint);animation:spin 0.8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .fotoact{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.fotoact .btn{margin:0}
 .gtag{font:600 11px system-ui,sans-serif;margin-left:6px;padding:2px 6px;border-radius:6px;background:rgba(244,241,232,.18);color:#f4f1e8;vertical-align:middle}
+.asg{background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.45);border-radius:16px;padding:12px;margin:0 0 14px}
+.asgh{font-weight:700;font-size:16px;margin:0 2px 8px}.asgh span{display:block;font-weight:500;font-size:13px;color:var(--ink2);margin-top:2px}
+.asgr{background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px}.asgn{font-size:15px}.asgn .s{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
+.asgc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.asgc button{border:0;border-radius:16px;padding:8px 12px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:600}
+.asgc button.on{background:var(--tint);color:#fff}.asgc button.g{color:var(--ink2)}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -528,7 +533,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.4";let NEW_VERSION=null;
+const APP_VERSION="3.4.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -698,7 +703,7 @@ const TITLES={fotores:"Resultat aus Foto",rank:"Rangliste",games:"Jassabende",pl
 let prevBerg;
 // Club-Einstellungen (für alle gleich, werden synchronisiert)
 const CLUB={get target(){return +(S.config&&S.config.target)||3000},get smoke(){return !(S.config&&S.config.smoke===false)},get order(){return (S.config&&S.config.order)||"club"}};
-function sortRows(sh){if(!sh||!sh.rows)return;const ord=S.members.map(m=>m.id);
+function sortRows(sh){if(!sh||!sh.rows||sh.keepOrder)return;const ord=S.members.map(m=>m.id);
   if(CLUB.order==="alpha")sh.rows.sort((a,b)=>(!byId(a.id))-(!byId(b.id))||String(a.name||nm(a.id)).localeCompare(String(b.name||nm(b.id)),"de"));
   else{const ix=id=>{const k=ord.indexOf(id);return k<0?999:k;};sh.rows.sort((a,b)=>ix(a.id)-ix(b.id));}}
 function bergCheck(){const tf=S.tafel;const b=tf&&tf.berg!=null?tf.berg:null;
@@ -1178,7 +1183,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stfinal"){view==="fotores"?finalFoto():finalStaende();return;}
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stphoto"){openStPhoto();return;}
-  if(/^foto/.test(b.dataset.tool||"")){fotoTool(b.dataset.tool);return;}
+  if(/^foto/.test(b.dataset.tool||"")){fotoTool(b.dataset.tool,b);return;}
   if(b.dataset.tool==="stphtog"){store.set("jaka_stphoto",store.get("jaka_stphoto")==="0"?"1":"0");render();return;}
   if(b.dataset.tool==="stlog"){openLog();return;}
   if(b.dataset.tool==="stnew"){snap();tafel().sheet={rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))};tSave();toast("Stände angelegt – Striche direkt eintragen");return;}
@@ -1488,7 +1493,7 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
       <div class="stscroll"><table class="stb">
         <thead><tr><th class="nm"></th>${Array.from({length:R},(_,r)=>`<th class="rc">R${r+1}<small>Ø ${avgChf(c,r)}</small></th>`).join("")}<th class="chf">CHF</th></tr></thead>
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];const guest=!byId(row.id);const best=!guest&&o.played&&lo!=null&&lo!==hi&&o.chf===lo,worst=!guest&&o.played&&hi!=null&&lo!==hi&&o.chf===hi;
-          return `<tr class="${o.played?"":"np"}${best?" best":""}${worst?" worst":""}"><th class="nm"><button class="pname" data-pen="${i}">${best?"👑 ":""}${esc(row.name)}${guest?'<span class="gtag">Gast</span>':""}${o.pen?`<sup class="pen">+${fmt(o.pen)}</sup>`:""}${worst?" 🏮":""}</button></th>${row.c.map((v,r)=>`<td><button class="tcell" data-stc="${i}:${r}" aria-label="${esc(row.name)} Runde ${r+1}: ${v==="Ø"?"Durchschnitt":v==="–"?"null":v?v+" Striche":"nicht dabei"}">${tallyCell(v)}</button></td>`).join("")}<td class="chf num">${o.played?fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
+          return `<tr class="${o.played?"":"np"}${best?" best":""}${worst?" worst":""}"><th class="nm"><button class="pname" data-pen="${i}">${best?"👑 ":""}${esc(row.name)}${row.ask?'<span class="gtag q">?</span>':guest?'<span class="gtag">Gast</span>':""}${o.pen?`<sup class="pen">+${fmt(o.pen)}</sup>`:""}${worst?" 🏮":""}</button></th>${row.c.map((v,r)=>`<td><button class="tcell" data-stc="${i}:${r}" aria-label="${esc(row.name)} Runde ${r+1}: ${v==="Ø"?"Durchschnitt":v==="–"?"null":v?v+" Striche":"nicht dabei"}">${tallyCell(v)}</button></td>`).join("")}<td class="chf num">${o.played?fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
         <tfoot><tr><th class="nm">Total</th><td colspan="${R}"></td><td class="chf num">${fmt(c.total)}</td></tr></tfoot></table></div>
       <div class="stlegend"><span><b>𝍸</b> Striche</span><span><b class="avg">Ø</b> Schnitt</span><span><b>–</b> null</span><span><b class="pen">+</b> Penalty</span><span>Feld antippen = ändern</span></div>
     </div>
@@ -1702,14 +1707,44 @@ async function resultSheet(photoId,localSrc){closeSheet();
 async function fotoRead(){const fd=fotoDraft;if(!fd||fotoAI.busy||!fd.src)return;if(!online()){toast("Automatisch lesen geht nur online");return;}
   fotoAI={busy:true,note:"",ok:false};render();
   try{const j=await aiReadTafel(fd.src);
-    const tmp={rounds:1,rows:S.members.filter(m=>m.active||m.id==="cler").map(m=>({id:m.id,name:m.name,c:[""],w:""})),wt:"",date:fd.sh.date||today(),place:fd.sh.place||""};
-    const n=aiApply(tmp,j);
-    if(n){let gi=0;const rows=tmp.rows.filter(r=>!r.id||r.c.some(v=>v!=="")).map(r=>({id:r.id||("gast_"+(++gi)),name:r.name,c:r.c.slice(0,tmp.rounds),w:r.w||""}));
-      fd.sh={rounds:tmp.rounds,date:tmp.date,place:tmp.place,rows,...(tmp.wt?{wt:tmp.wt}:{}),...(tmp.gedenken&&tmp.gedenken.length?{gedenken:tmp.gedenken}:{})};sortRows(fd.sh);}
+    const tmp=fotoRows(j,fd.sh);const n=tmp.rows.length;
+    if(n){fd.sh={rounds:tmp.rounds,date:tmp.date,place:tmp.place,rows:tmp.rows,keepOrder:true,...(tmp.wt?{wt:tmp.wt}:{}),...(tmp.gedenken.length?{gedenken:tmp.gedenken}:{})};}
     fotoAI={busy:false,ok:n>0,note:n?`✨ <b>${n} Spieler, ${tmp.rounds} ${tmp.rounds===1?"Runde":"Runden"} erkannt.</b><span class="s">Bitte jede Runde mit dem Foto vergleichen und wo nötig antippen und korrigieren.${tmp.gedenken&&tmp.gedenken.length?" ♡ In Gedenken, nicht gezählt: "+esc(tmp.gedenken.join(", "))+".":""}${j.unsicher?" Unsicher: "+esc(j.unsicher):""}</span>`:"Auf dem Foto wurden keine Spieler erkannt. Bitte von Hand eintragen."};}
   catch(e){const s=String(e&&(e.message||e));console.warn("AI",e);
     fotoAI={busy:false,ok:false,note:/app.?check|attestation|401|403|PERMISSION|unauth/i.test(s)?"Automatisch lesen ist noch nicht fertig eingerichtet (App Check fehlt). Bitte von Hand eintragen.":/quota|429|RESOURCE_EXHAUSTED/i.test(s)?"Das Gratis-Kontingent ist gerade aufgebraucht. Später nochmals versuchen oder von Hand eintragen.":"Das Foto konnte nicht gelesen werden. Nochmals versuchen oder von Hand eintragen."};}
   if(fotoDraft===fd){fdPersist();if(view==="fotores")render();}}
+// Namen von der Tafel einem Mitglied zuordnen. Sicher = genau ein Name/Spitzname passt; sonst Auswahl anbieten.
+const normName=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z]/g,"");
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);
+  let pp=null;for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],pp[j-2]+1);} // vertauschte Buchstaben (Oil/Oli) zählen nur 1
+    pp=p;p=c;}return p[n];}
+function matchMember(raw){const k=normName(raw);if(!k)return {id:null,sure:false,cands:[]};
+  const keys={};S.members.forEach(m=>{[m.name,m.id].forEach(x=>{const nk=normName(x);if(nk)keys[nk]=m.id;});});
+  Object.entries(AI_ALIAS).forEach(([a,id])=>{if(byId(id))keys[normName(a)]=id;});
+  if(keys[k])return {id:keys[k],sure:true,cands:[keys[k]]};
+  const sc={};Object.entries(keys).forEach(([nk,id])=>{const s=1-lev(k,nk)/Math.max(k.length,nk.length)+(nk[0]===k[0]?0.08:0);if(!(id in sc)||s>sc[id])sc[id]=s;});
+  const cands=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]);const best=cands[0];
+  return {id:null,sure:false,sugg:sc[best]>=0.55?best:null,cands};}
+function fotoRows(j,old){const R=Math.max(1,Math.min(12,parseInt(j.runden)||Math.max(1,...(j.spieler||[]).map(p=>(p.felder||[]).length))));
+  const rows=[],used=new Set(),gedenken=[];let gi=0;
+  (j.spieler||[]).forEach(p=>{
+    if(p.gedenken===true||(p.felder||[]).some(f=>/♡|❤|herz/i.test(String(f)))){gedenken.push(String(p.name||"").trim());return;}
+    const raw=String(p.name||"").trim()||"?";const mm=matchMember(raw);
+    const row={name:raw,c:Array.from({length:R},(_,i)=>normCell((p.felder||[])[i])),w:String(p.chf??"").replace(",",".").replace(/[^\d.]/g,"")};
+    if(mm.sure&&!used.has(mm.id)){row.id=mm.id;row.name=nm(mm.id);used.add(mm.id);}
+    else{row.id="gast_"+(++gi);row.raw=raw;row.ask=true;row.sugg=mm.sugg&&!used.has(mm.sugg)?mm.sugg:null;}
+    rows.push(row);});
+  // Vorschläge, die inzwischen sicher vergeben sind, verwerfen
+  rows.forEach(r=>{if(r.ask&&r.sugg&&used.has(r.sugg))r.sugg=null;});
+  return {rounds:R,rows,gedenken,wt:String(j.total??"").replace(",",".").replace(/[^\d.]/g,""),date:/^\d{4}-\d{2}-\d{2}$/.test(j.datum||"")?j.datum:(old&&old.date)||today(),place:(old&&old.place)||(j.ort?String(j.ort).slice(0,40):"")};}
+function fotoAssignCard(sh){const open=sh.rows.map((r,i)=>({r,i})).filter(x=>x.r.ask);if(!open.length)return "";
+  const usedIds=new Set(sh.rows.filter(r=>byId(r.id)).map(r=>r.id));
+  return `<div class="asg"><div class="asgh">❓ Wer ist das? <span>${open.length} ${open.length===1?"Name":"Namen"} nicht sicher erkannt</span></div>
+    ${open.map(({r,i})=>{const free=S.members.filter(m=>!usedIds.has(m.id)).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));const sg=r.sugg&&byId(r.sugg)&&!usedIds.has(r.sugg)?r.sugg:null;
+      return `<div class="asgr"><div class="asgn">Auf der Tafel: <b>«${esc(r.raw||r.name)}»</b><span class="s">${r.c.filter(v=>v!=="").join(" · ")||"keine Striche"}</span></div>
+        <div class="asgc">${sg?`<button class="on" data-tool="fotoasg" data-ri="${i}" data-mid="${sg}">${esc(nm(sg))}? ✓</button>`:""}${free.filter(m=>m.id!==sg).map(m=>`<button data-tool="fotoasg" data-ri="${i}" data-mid="${m.id}">${esc(m.name)}${m.active?"":" (passiv)"}</button>`).join("")}<button class="g" data-tool="fotoasg" data-ri="${i}" data-mid="">Gast</button></div></div>`;}).join("")}
+    <p class="gf" style="margin:6px 2px 0">Tippe das richtige Mitglied an. «Gast» zählt für den Ø, wird aber nicht der Kasse belastet.</p></div>`;}
 function drawFotoRes(){const fd=fotoDraft;if(!fd||!fd.sh){view="photos";return V.photos();}
   const hide=store.get("jaka_stphoto")==="0";
   return `<div class="frtop"><button class="frback" data-tool="fotoback">‹ Bilder</button></div>
@@ -1717,8 +1752,10 @@ function drawFotoRes(){const fd=fotoDraft;if(!fd||!fd.sh){view="photos";return V
     <div class="stph${hide?" off":""}"><div class="stphh"><span>📷 Tafel-Foto</span><span>${fd.src?`<button data-tool="fotonew">Anderes Foto</button> · `:""}<button data-tool="stphtog">${hide?"Einblenden":"Ausblenden"}</button></span></div>
       ${hide?"":fd.src?`<img src="${fd.src}" data-tool="fotozoom" alt="Tafel-Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`:`<button class="btn p" data-tool="fotonew" style="margin:0 14px 14px;width:calc(100% - 28px)">📷 Foto der Tafel wählen</button>`}</div>
     ${fotoAI.busy?`<div class="aist busy"><span class="spin"></span><b>Lese die Tafel …</b><span class="s">Das dauert meist 5–20 Sekunden.</span></div>`:fotoAI.note?`<div class="aist ${fotoAI.ok?"ok":"bad"}">${fotoAI.note}</div>`:""}
+    ${fotoAssignCard(fd.sh)}
     ${drawStaende(fd.sh,"foto")}`;}
 function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
+  if(sh.rows.some(r=>r.ask)){toast("Zuerst oben alle Namen zuordnen");document.querySelector(".asg")?.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(!(sh.place||"").trim()){toast("Bitte Ort eingeben");return;}
   const c=calcSheet(sh);const amounts={};c.out.forEach((o,i)=>{const row=sh.rows[i];if(o.played&&byId(row.id))amounts[row.id]=o.chf;});
   if(!Object.keys(amounts).length){toast("Noch keine Striche");return;}
@@ -1727,7 +1764,9 @@ function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("
     S.games.push({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:"foto",photo:fd.photo||null});
     if(fd.photo&&online()){try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",fd.photo),{res:true}).catch(()=>{});}catch(e){}}
     try{localStorage.removeItem(fdKey());}catch(e){}fotoDraft=null;view="rank";save();toast("Abend aus dem Foto übernommen ✓");}));}
-function fotoTool(k){const fd=fotoDraft;if(!fd)return;
+function fotoTool(k,b){const fd=fotoDraft;if(!fd)return;
+  if(k==="fotoasg"){const row=fd.sh.rows[+b.dataset.ri];if(!row)return;const id=b.dataset.mid;
+    if(id){row.id=id;row.name=nm(id);}else{row.name=row.raw||row.name;}delete row.ask;delete row.sugg;fdPersist();render();toast(id?`«${row.raw}» = ${nm(id)}`:`«${row.raw}» als Gast`);return;}
   if(k==="fotoback"){view="photos";render();return;}
   if(k==="fotozoom"){showPhotoViewer(fd.src);return;}
   if(k==="fotoreread"){if(!fd.src){toast("Zuerst ein Foto wählen");return;}ask("Tafel nochmals lesen?\nDeine Korrekturen werden durch das neue Ergebnis ersetzt.","Nochmals lesen",()=>fotoRead());return;}
