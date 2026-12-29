@@ -516,7 +516,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.2";let NEW_VERSION=null;
+const APP_VERSION="3.2.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -835,7 +835,6 @@ more(){
   <div class="grp">
     <button class="row" data-act="csv"><span class="g t" style="color:var(--tint)">Ständ als CSV exportieren</span></button>
     <button class="row" data-act="json"><span class="g t" style="color:var(--tint)">Backup erstellen</span></button>
-    <button class="row" data-act="reset"><span class="g t" style="color:var(--red)">Auf Stand Google Sheet zurücksetzen</span></button>
   </div>
   <p class="gf" style="text-align:center;margin-top:24px">Jassclub² Alpäbuebe · seit 2004<br>Jasskasse Beta ${APP_VERSION}</p>`;
 }};
@@ -1799,8 +1798,7 @@ document.addEventListener("click",e=>{
   else{const a=t.dataset.act;
     if(a==="newMember")editMember();else if(a==="players"){view="players";scrollTo(0,0);render();}else if(a==="payments")listPayments();else if(a==="expenses")listExpenses();
     else if(a==="settings")settingsSheet();else if(a==="cfg")editCfg();else if(a==="pin")pinSettings();else if(a==="nick")changeNick();else if(a==="logout")logout();else if(a==="admins")adminList();else if(a==="log")openLog();else if(a==="icloud")icloudSettings();else if(a==="sync")editSync();else if(a==="csv")exportCsv();
-    else if(a==="json")download("jasskasse_backup_"+today()+".json",JSON.stringify(pack(),null,2),"application/json");
-    else if(a==="reset")requirePin(()=>ask("Alle Daten auf den Stand des Google Sheets zurücksetzen?","Zurücksetzen",()=>{S=structuredClone(SEED);migrate();save();toast("Zurückgesetzt");}));}
+    else if(a==="json")download("jasskasse_backup_"+today()+".json",JSON.stringify(pack(),null,2),"application/json");}
 });
 addEventListener("scroll",()=>$("#top").classList.toggle("scrolled",scrollY>30),{passive:true});
 
