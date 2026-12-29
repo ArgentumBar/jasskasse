@@ -471,7 +471,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.7.2";let NEW_VERSION=null;
+const APP_VERSION="2.8";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1059,6 +1059,9 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stfinal"){finalStaende();return;}
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stlog"){openLog();return;}
+  if(b.dataset.tool==="stnew"){snap();tafel().sheet={rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))};tSave();toast("Stände angelegt – Striche direkt eintragen");return;}
+  if(b.dataset.tool==="stround"){const sh=tafel().sheet;snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));tSave();toast(`Runde ${sh.rounds} hinzugefügt`);return;}
+  if(b.dataset.tool==="stplayer"){addPlayerSheet();return;}
   if(b.dataset.pen!==undefined){penaltySheet(+b.dataset.pen);return;}
   if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+tafel().sheet.rounds+") löschen?","Löschen",()=>{const sh=tafel().sheet;sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)tafel().sheet=null;tSave();});return;}
   if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{tafel().sheet=null;tSave();});return;}
@@ -1325,7 +1328,8 @@ function takeResult(){const tf=tafel();const st=settle();
     sh.rounds++;sh.rows.forEach(r=>r.c.push(col[r.id]||""));
     resetTafel();tafelTab="st";store.set("jaka_ttab","st");tSave();toast(`Runde ${sh.rounds} in die Stände übernommen ✓`);});}
 function drawStaende(){const tf=tafel();const sh=tf.sheet;
-  if(!sh||!sh.rounds)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Stände</b><br>Spielt eine Runde auf der Z-Tafel und tippt dann auf «Resultat übernehmen». Jede Runde kommt als neue Spalte hierher.</p><button class="btn" data-ttab="z">Zur Z-Tafel</button></div>`;
+  if(!sh||!sh.rounds)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Stände</b><br>Ihr könnt die Stände direkt hier von Hand führen. Oder ihr spielt auf der Z-Tafel und übernehmt jede fertige Runde mit «Resultat übernehmen».</p>
+    <button class="btn p" data-tool="stnew">Stände von Hand beginnen</button><button class="btn" data-ttab="z" style="margin-top:8px">Zur Z-Tafel</button></div>`;
   const c=calcSheet(sh);const R=sh.rounds;
   // Bester (am wenigsten) und Letzter (am meisten) des Abends hervorheben
   const pl=c.out.map((o,i)=>({o,i})).filter(x=>x.o.played);
@@ -1344,15 +1348,17 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
       <div class="stlegend"><span><b class="avg">Ø</b> Schnitt</span><span><b>–</b> null</span><span><b class="pen">+</b> Penalty</span><span>Name antippen = Penalty</span></div>
     </div>
     <div class="stactions">
+      <button data-tool="stround"><b>＋</b><span>Runde</span></button>
+      <button data-tool="stplayer"><b>＋</b><span>Spieler</span></button>
       <button data-tool="stpen"><b>＋</b><span>Penalty</span></button>
       <button data-tool="stdel"><b>↶</b><span>Spalte weg</span></button>
       <button data-tool="stclear" class="danger"><b>⌫</b><span>Leeren</span></button>
+      <button data-tool="stlog"><b>📜</b><span>Protokoll</span></button>
     </div>
     <button class="stfinal" data-tool="stfinal"><span class="t1">✓ Abend abschliessen</span><span class="t2">Ergebnis offiziell in die Jasskasse</span></button>
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
-    <button class="loglink" data-tool="stlog">📜 Änderungsprotokoll ansehen</button>
     <details class="sthelp"><summary>So wird gerechnet</summary>
-      <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Jedes Feld lässt sich antippen und korrigieren.</p></details>`;}
+      <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Jedes Feld lässt sich antippen und korrigieren. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`;}
 document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=tafel().sheet;if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;tSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);tSave();}});
@@ -1367,6 +1373,12 @@ function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch k
 
 
 
+/* ============ Spieler zu den Ständen hinzufügen (von Hand geführt) ============ */
+function addPlayerSheet(){const sh=tafel().sheet;if(!sh)return;const have=new Set(sh.rows.map(r=>r.id));
+  const list=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)).filter(m=>!have.has(m.id));
+  const d=sheet({title:"Spieler hinzufügen",body:list.length?`<div class="grp" style="margin-top:6px">${list.map(m=>`<button class="row ind" data-addp="${m.id}">${avatar(m.id)}<span class="g t">${esc(m.name)}${m.active?"":' <span class="s">(passiv)</span>'}</span><span class="v" style="color:var(--tint);font-weight:700">＋</span></button>`).join("")}</div><p class="gf">Leere Felder heissen «nicht dabei» und zählen nicht für den Ø.</p>`:'<p class="gf" style="margin:14px 4px">Alle Mitglieder stehen schon in den Ständen.</p>'});
+  d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const id=b.dataset.addp;sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
+    const ord=S.members.map(m=>m.id);sh.rows.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));closeSheet();tSave();toast(nm(id)+" hinzugefügt");});}
 /* ============ Penalty in den Ständen ============ */
 function penaltySheet(focus){const sh=tafel().sheet;if(!sh)return;
   // alle aktiven Mitglieder anbieten; wer noch nicht in den Ständen steht, wird beim Speichern ergänzt
@@ -1408,7 +1420,9 @@ function diffLog(a,b){const L=[];
   const sa=a.tafel&&a.tafel.sheet,sb=b.tafel&&b.tafel.sheet;
   if(sa||sb){const ra=sa?sa.rounds:0,rb=sb?sb.rounds:0;
     if(!sb&&sa&&ra){const fin=(b.games||[]).length>(a.games||[]).length;if(!fin)L.push({k:"Stände",t:`Stände geleert (${ra} ${ra===1?"Runde":"Runden"})`});}
-    else if(sb){if(rb>ra)L.push({k:"Stände",t:`Stände: Runde ${rb} übernommen (${sb.rows.filter(r=>r.c[rb-1]).map(r=>`${r.name} ${r.c[rb-1]}`).join(", ")})`});
+    else if(sb){if(!sa)L.push({k:"Stände",t:`Stände neu begonnen (${sb.rows.length} Spieler)`});
+      else if(rb>ra){const f=sb.rows.filter(r=>r.c[rb-1]);L.push({k:"Stände",t:f.length?`Stände: Runde ${rb} übernommen (${f.map(r=>`${r.name} ${r.c[rb-1]}`).join(", ")})`:`Stände: Runde ${rb} hinzugefügt`});}
+      if(sa){const ids=new Set(sa.rows.map(r=>r.id));sb.rows.filter(r=>!ids.has(r.id)).forEach(r=>L.push({k:"Stände",t:`Stände: ${r.name} hinzugefügt`}));}
       if(rb<ra)L.push({k:"Stände",t:`Stände: Spalte R${ra} gelöscht`});
       if(sa&&sa.place!==sb.place&&sb.place)L.push({k:"Stände",t:`Stände: Ort → ${sb.place}`});
       if(sa&&sa.date!==sb.date)L.push({k:"Stände",t:`Stände: Datum → ${fdate(sb.date)}`});
