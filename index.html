@@ -294,7 +294,10 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ink3);border-top-color:var(--tint);animation:spin 0.8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .fotoact{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.fotoact .btn{margin:0}
 .gtag{font:600 11px system-ui,sans-serif;margin-left:6px;padding:2px 6px;border-radius:6px;background:rgba(244,241,232,.18);color:#f4f1e8;vertical-align:middle}
-.stfoto{flex:none;border:0;cursor:pointer;font-size:18px}
+.stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
+.stphh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-weight:600;font-size:15px}.stphh button{border:0;background:none;color:var(--tint);font-size:15px;font-weight:600;padding:4px 0}
+.stph img{display:block;width:100%;max-height:52vh;object-fit:contain;background:#000;cursor:zoom-in}.stphs{display:block;text-align:center;font-size:12px;color:var(--ink2);padding:6px 0 8px}.stphl{padding:30px;text-align:center;color:var(--ink2)}
+.redph{margin:0 0 10px;border-radius:12px;overflow:hidden;background:#000}.redph img{display:block;width:100%;max-height:200px;object-fit:contain;cursor:zoom-in}
 .stq{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 2px}.stq button{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:22px 8px;display:flex;flex-direction:column;gap:4px;align-items:center}.stq b{font-size:20px}.stq span{color:var(--ink2);font-size:14px}.stq button:active{background:var(--tint);color:#fff}
 .sted{padding:8px 4px 0}
 .stedview{min-height:120px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 140% at 30% 0%,#3d4f47,#26332e);border:7px solid #8a5a2b;border-radius:16px;margin-bottom:14px;padding:14px}
@@ -316,6 +319,7 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .viewer .vtop button{border:0;background:none;color:#4a9bff;font-size:17px}
 .viewer .vimg{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}
 .viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer .vimg.zoom{display:block}.viewer .vimg.zoom img{max-width:none;max-height:none;width:250%;height:auto}
 .viewer .vcap{color:#fff;padding:8px 16px}
 .viewer .vbar{padding:10px 16px calc(14px + env(safe-area-inset-bottom))}
 .viewer .vbar button{width:100%;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:600;background:#fff;color:#000}
@@ -522,7 +526,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.3";let NEW_VERSION=null;
+const APP_VERSION="3.3.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1171,6 +1175,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stfinal"){finalStaende();return;}
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stphoto"){openStPhoto();return;}
+  if(b.dataset.tool==="stphtog"){store.set("jaka_stphoto",store.get("jaka_stphoto")==="0"?"1":"0");render();return;}
   if(b.dataset.tool==="stlog"){openLog();return;}
   if(b.dataset.tool==="stnew"){snap();tafel().sheet={rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))};tSave();toast("Stände angelegt – Striche direkt eintragen");return;}
   if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);const sh=tafel().sheet;roundEditor(r,sh&&sh.rows[i]&&sh.rows[i].id);return;}
@@ -1471,7 +1476,9 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
   const cellCls=v=>v==="Ø"?"avg":(v==="–"||v==="-")?"zero":"";
   return `<div class="stmeta">
       <label class="stchip"><span>📅</span><input type="date" data-stf="date" value="${sh.date||today()}" aria-label="Datum"></label>
-      <label class="stchip grow"><span>📍</span><input data-stf="place" value="${esc(sh.place||"")}" placeholder="Ort eingeben" aria-label="Ort"></label>${sh.photo?`<button class="stchip stfoto" data-tool="stphoto" aria-label="Tafel-Foto anzeigen">📷</button>`:""}</div>
+      <label class="stchip grow"><span>📍</span><input data-stf="place" value="${esc(sh.place||"")}" placeholder="Ort eingeben" aria-label="Ort"></label></div>
+    ${(()=>{if(!sh.photo&&!(sh.photoLocal&&stPhotoMem.local))return "";const src=stPhotoSrc(sh);const hide=store.get("jaka_stphoto")==="0";
+      return `<div class="stph${hide?" off":""}"><div class="stphh"><span>📷 Tafel-Foto</span><button data-tool="stphtog">${hide?"Einblenden":"Ausblenden"}</button></div>${hide?"":src?`<img src="${src}" data-tool="stphoto" alt="Tafel-Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`:`<div class="stphl">Foto wird geladen …</div>`}</div>`;})()}
     <div class="slate stslate">
       <div class="sthead"><span class="stt">Stände</span><span class="stsub">${esc(sh.place||"")}${sh.place?" · ":""}${R} ${R===1?"Runde":"Runden"}</span></div>
       <div class="stscroll"><table class="stb">
@@ -1521,6 +1528,7 @@ const tallyCell=v=>v==="Ø"?'<span class="tavg">Ø</span>':(v==="–"||v==="-")?
 // ein Live-Update aus Firebase ersetzt das Objekt, alte Verweise würden ins Leere schreiben.
 function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH().rounds)return;
   const d=sheet({title:`Runde ${r+1}`,left:"Schliessen",right:"Fertig",onRight:()=>closeSheet(),body:`<div class="red">
+      ${(()=>{const src=stPhotoSrc(SH());return src?`<div class="redph"><img src="${src}" data-redph alt="Tafel-Foto, tippen zum Vergrössern"></div>`:"";})()}
       <div class="rednav"><button data-rn="-1" aria-label="Vorherige Runde">‹</button><span id="redH"></span><button data-rn="1" aria-label="Nächste Runde">›</button></div>
       <div class="grp redl" id="redL"></div>
       <p class="gf">Tippe − / + für Striche. <b>Ø</b> = Schnitt (Knecht oder nicht gespielt), <b>–</b> = null, <b>·</b> = nicht dabei. Jede Änderung wird sofort gespeichert und protokolliert.</p></div>`});
@@ -1536,7 +1544,7 @@ function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH(
         <button class="rpm" data-d="-1" aria-label="${esc(row.name)} ein Strich weniger">−</button><span class="redv">${val}</span><button class="rpm p" data-d="1" aria-label="${esc(row.name)} ein Strich mehr">+</button>
         <span class="redq"><button data-v="Ø" class="${v==="Ø"?"on":""}">Ø</button><button data-v="–" class="${v==="–"||v==="-"?"on":""}">–</button><button data-v="" class="${v===""?"on":""}">·</button></span></div>`;}).join("");};
   const setV=(id,fn)=>{const sh=SH();const row=sh&&sh.rows.find(x=>x.id===id);if(!row)return;snap();while(row.c.length<sh.rounds)row.c.push("");row.c[r]=fn(row.c[r]||"");focusId=id;tSave();draw();};
-  d.addEventListener("click",e=>{const nav=e.target.closest("[data-rn]");if(nav){r+= +nav.dataset.rn;draw();return;}
+  d.addEventListener("click",e=>{if(e.target.closest("[data-redph]")){showPhotoViewer(e.target.src);return;}const nav=e.target.closest("[data-rn]");if(nav){r+= +nav.dataset.rn;draw();return;}
     const rowEl=e.target.closest("[data-ri]");if(!rowEl)return;const id=SH().rows[+rowEl.dataset.ri].id;
     const pm=e.target.closest("[data-d]");if(pm){setV(id,v=>{const n=Math.max(0,(+v>0?+v:0)+ +pm.dataset.d);return n?String(n):"–";});return;}
     const q=e.target.closest("[data-v]");if(q)setV(id,()=>q.dataset.v);});
@@ -1702,7 +1710,7 @@ async function resultSheet(photoId,localSrc){
     const list=(aiOk?used:sh.rows.filter(r=>r.id&&byId(r.id)?.active)).map(r=>({id:r.id||("gast_"+(++gi)),name:r.name,c:r.c.slice(0,sh.rounds).concat(Array(Math.max(0,sh.rounds-r.c.length)).fill("")),w:r.w||""}));
     const st={rounds:sh.rounds,date:sh.date||today(),place:sh.place||"",rows:list,photo:sh.photo||null,...(sh.wt?{wt:sh.wt}:{}),...(sh.gedenken&&sh.gedenken.length?{gedenken:sh.gedenken}:{})};
     sortRows(st);
-    const go=()=>{snap();tafel().sheet=st;tafelTab="st";store.set("jaka_ttab","st");closeSheet();view="tafel";tSave();
+    const go=()=>{if(imgSrc){stPhotoMem[st.photo||"local"]=imgSrc;if(!st.photo)st.photoLocal=true;}snap();tafel().sheet=st;tafelTab="st";store.set("jaka_ttab","st");closeSheet();view="tafel";tSave();
       toast(aiOk?"In die Stände übernommen – bitte mit dem Foto vergleichen":"Stände angelegt – Striche eintragen");};
     const cur=tafel().sheet;
     if(cur&&cur.rounds)ask(`Laufende Stände ersetzen?\nEs gibt schon Stände mit ${cur.rounds} ${cur.rounds===1?"Runde":"Runden"}${cur.place?" ("+cur.place+")":""}. Sie werden durch das Foto-Ergebnis ersetzt.`,"Stände ersetzen",go);else go();}
@@ -1710,11 +1718,20 @@ async function resultSheet(photoId,localSrc){
   if(photoId&&online()){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",photoId));if(s.exists()){imgSrc=s.data().data;const im=$("#rImg");if(im)im.src=imgSrc;}}catch(e){}}
   if(imgSrc&&online())runAI();
 }
-function showPhotoViewer(src){const v=document.createElement("div");v.className="viewer";v.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>Tafel-Foto</span><span></span></div><div class="vimg"><img src="${src}" alt="Tafel-Foto"></div>`;v.querySelector("[data-x]").onclick=()=>v.remove();document.body.appendChild(v);}
-// Foto zu den laufenden Ständen anzeigen (zum Vergleichen)
-async function openStPhoto(){const sh=tafel().sheet;if(!sh||!sh.photo)return;let src=((photoCache.res||[]).find(p=>p.id===sh.photo)||{}).thumb||"";
-  if(online()){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",sh.photo));if(s.exists())src=s.data().data;}catch(e){}}
-  if(src)showPhotoViewer(src);else toast("Foto nicht gefunden");}
+function showPhotoViewer(src){const v=document.createElement("div");v.className="viewer";v.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>Tafel-Foto · tippen = vergrössern</span><span></span></div><div class="vimg"><img src="${src}" alt="Tafel-Foto"></div>`;
+  v.querySelector("[data-x]").onclick=()=>v.remove();const box=v.querySelector(".vimg"),im=box.querySelector("img");
+  // Vergrössern per Tipp (Fingerzoom ist in der App gesperrt): 1× → 2.5× an der getippten Stelle → zurück
+  im.onclick=e=>{const z=!box.classList.contains("zoom");const r=im.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;box.classList.toggle("zoom",z);
+    if(z)requestAnimationFrame(()=>{box.scrollLeft=im.offsetWidth*fx-box.clientWidth/2;box.scrollTop=im.offsetHeight*fy-box.clientHeight/2;});};
+  document.body.appendChild(v);}
+// Foto der laufenden Stände: bleibt sichtbar, damit man die Stände nachführen kann
+const stPhotoMem={};let stPhotoLoading=null;
+function stPhotoSrc(sh){if(!sh)return "";const k=sh.photo||"local";if(stPhotoMem[k])return stPhotoMem[k];
+  if(sh.photo){const th=((photoCache.res||[]).find(p=>p.id===sh.photo)||{}).thumb||"";
+    if(online()&&stPhotoLoading!==sh.photo){stPhotoLoading=sh.photo;const id=sh.photo;(async()=>{try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",id));if(s.exists()){stPhotoMem[id]=s.data().data;render();}}catch(e){}})();}
+    return th;}
+  return "";}
+function openStPhoto(){const src=stPhotoSrc(tafel().sheet);if(src)showPhotoViewer(src);else toast("Foto wird geladen …");}
 
 /* ============ Chat ============ */
 let chatMsgs=null,chatUnsub=null;
