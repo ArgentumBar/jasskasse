@@ -48,7 +48,7 @@ button{font:inherit;color:inherit}
 .zs .lbl{fill:rgba(244,241,232,.6);font:600 15px Caveat,cursive}
 .zs .rest{fill:#f4f1e8;stroke:#f4f1e8;stroke-width:1.4;paint-order:stroke;font:700 52px Caveat,cursive;pointer-events:none}
 .zs .hit{fill:transparent;cursor:pointer}
-.zs .sk path{stroke:#ff5a4f}.zs .sb path{stroke:#d7dde3;filter:drop-shadow(0 0 .8px rgba(215,221,227,.8))}.zs .sg path{stroke:#f6c445;filter:drop-shadow(0 0 .8px rgba(246,196,69,.8))}
+.zs path.sk{stroke:#ff5a4f}.zs path.sb{stroke:#d7dde3;filter:drop-shadow(0 0 .8px rgba(215,221,227,.8))}.zs path.sg{stroke:#f6c445;filter:drop-shadow(0 0 .8px rgba(246,196,69,.8))}
 .zs .bc ellipse{fill:none;stroke:#f4f1e8;stroke-width:2.4;opacity:.9}
 .zs .bc .bl{fill:#f4f1e8;font:700 22px Caveat,cursive}
 .zs .bc .bs{fill:#f4f1e8;font:700 21px Caveat,cursive;paint-order:stroke;stroke:#24302a;stroke-width:3px}
@@ -501,7 +501,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9.3";let NEW_VERSION=null;
+const APP_VERSION="2.9.4";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -972,12 +972,13 @@ function addPoints(ti,n){const t=tafel().teams[ti];snap();
   tSave();}
 // Kreidestriche auf einer Linie (y): je 4 senkrecht, der 5. quer durch die Gruppe. Leichte Handschrift-Neigung.
 const jit=i=>Math.sin(i*12.9898)*43758.5453%1;
-function tally(x,y,count,step,h,groupGap){let s="",px=x,gx=x;
-  for(let i=0;i<count;i++){const k=i%5;
+// cls (optional): Klasse pro Strich, z.B. für farbige Match/Konter/Berg/Sieg-Striche
+function tally(x,y,count,step,h,groupGap,cls){let s="",px=x,gx=x;
+  for(let i=0;i<count;i++){const k=i%5,c=cls&&cls[i]?` class="${cls[i]}"`:"";
     if(k===0)gx=px;
     if(k<4){const lean=2.2+jit(i)*1.2,dy=jit(i+7)*1.5;
-      s+=`<path d="M${(px+lean).toFixed(1)} ${(y-h/2+dy).toFixed(1)} L${(px-lean).toFixed(1)} ${(y+h/2+dy).toFixed(1)}"/>`;px+=step;}
-    else{const x1=px-step;s+=`<path d="M${(gx-5).toFixed(1)} ${(y+h*.32).toFixed(1)} L${(x1+5).toFixed(1)} ${(y-h*.32).toFixed(1)}"/>`;px+=groupGap;}}
+      s+=`<path${c} d="M${(px+lean).toFixed(1)} ${(y-h/2+dy).toFixed(1)} L${(px-lean).toFixed(1)} ${(y+h/2+dy).toFixed(1)}"/>`;px+=step;}
+    else{const x1=px-step;s+=`<path${c} d="M${(gx-5).toFixed(1)} ${(y+h*.32).toFixed(1)} L${(x1+5).toFixed(1)} ${(y-h*.32).toFixed(1)}"/>`;px+=groupGap;}}
   return {s,end:px};}
 function zSvg(t,ti){
   const tf=tafel(),W=340,H=260,L=34,R=306,T=96,B=212;
@@ -996,8 +997,9 @@ function zSvg(t,ti){
     if(both)fif+=`<path d="M${(cx+nx*a-ux*4).toFixed(1)} ${(cy+ny*a-uy*4).toFixed(1)} L${(cx-nx*a+ux*4).toFixed(1)} ${(cy-ny*a+uy*4).toFixed(1)}"/>`;}
   // Strichlinie oben: Match weiss, Kontermatch 2 rote, Berg 1 silberner, Sieg 2 goldene Striche
   const segs=[["sm",t.match],["sk",t.konter*2],["sb",tf.berg===ti?1:0],["sg",tf.sieg===ti?2:0]].filter(x=>x[1]>0);
-  let sx=18,strk="";segs.forEach(([c,n],k)=>{const r=tally(sx,50,n,8,18,12);strk+=`<g class="${c}">${r.s}</g>`;sx=r.end+(r.end-sx>0?8:0);});
-  const lineEnd=Math.max(120,sx+4);
+  // durchgehend gezählt: jeder 5. Strich quer, auch über Farben hinweg
+  const cls=segs.flatMap(([c,n])=>Array(n).fill(c));const tr=tally(18,50,cls.length,8,18,12,cls);
+  const strk=tr.s,lineEnd=Math.max(120,tr.end+4);
   // Breaks wie auf der echten Tafel: umkreistes B mit Hochzahl, Ecke unten links
   const br=`<g class="bc${t.breaks?"":" off"}"><ellipse cx="21" cy="${B+28}" rx="17" ry="16"/><text x="14" y="${B+37}" class="bl">B</text>${t.breaks?`<text x="40" y="${B+20}" class="bs">${t.breaks}</text>`:""}</g>`;
   const st=striche(ti);
