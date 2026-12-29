@@ -262,6 +262,23 @@ button.row:active{background:var(--card2)}
 .tbadge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--bg)}
 .badgeask{display:block;width:100%;margin:0 0 10px;padding:10px 12px;border:1px dashed rgba(255,255,255,.25);border-radius:12px;background:transparent;color:var(--ink2);font-size:13px;text-align:center}
 .badgeask b{color:var(--tint)}
+
+.tcell{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;min-height:44px;margin:0 auto;padding:4px 3px;border:0;border-radius:10px;background:transparent;cursor:pointer}
+.tcell:active{background:rgba(244,241,232,.12)}
+.tally{display:block;overflow:visible}.tally path{stroke:#f4f1e8;stroke-width:2.2;stroke-linecap:round;fill:none}
+.tavg{font:700 25px/1 Caveat,cursive;color:#ffd76a}.tzero{font:700 25px/1 Caveat,cursive;color:rgba(244,241,232,.55)}.tempty{color:rgba(244,241,232,.25);font-size:18px}
+.tnum{display:block;font:600 13px/1 Caveat,cursive;color:rgba(244,241,232,.7);margin-top:1px}
+.sted{padding:8px 4px 0}
+.stedview{min-height:120px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 140% at 30% 0%,#3d4f47,#26332e);border:7px solid #8a5a2b;border-radius:16px;margin-bottom:14px;padding:14px}
+.stedview .tally{transform:scale(2.1);transform-origin:center}
+.tavg.big,.tzero.big{font-size:64px}.tempty.big{font:600 24px/1 Caveat,cursive;color:rgba(244,241,232,.5)}
+.stedpm{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:12px}
+.pm{width:72px;height:72px;border-radius:50%;border:0;background:var(--card2);color:var(--ink);font:500 40px/1 system-ui,sans-serif;cursor:pointer}
+.pm[data-pm="1"]{background:var(--tint);color:#fff}.pm:active{transform:scale(.95)}
+.stedn{min-width:110px;text-align:center;font-weight:700;font-size:18px}
+.stedq{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stedq button{min-height:46px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font-weight:600;font-size:14px}
+.stedq button.on{background:var(--tint);color:#fff}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .pth{position:relative;border:0;padding:0;aspect-ratio:1;background:var(--card2);border-radius:6px;overflow:hidden}
 .pth img{width:100%;height:100%;object-fit:cover;display:block}
@@ -471,7 +488,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.8";let NEW_VERSION=null;
+const APP_VERSION="2.9";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1051,7 +1068,7 @@ function closePartie(){const st=settle();const tf=tafel();
   drawDraft();toast(ex?"Zum heutigen Abend dazugezählt – prüfen & sichern":"Neuer Abend – Ort eingeben & sichern");}
 document.addEventListener("click",e=>{
   const h=e.target.closest(".hit");if(h){tafelTap(h.dataset.z,+h.dataset.t);return;}
-  const b=e.target.closest("[data-target],[data-pts],[data-q],[data-match],[data-konter],[data-tool],[data-tname],[data-ttab],[data-hid],[data-pen]");if(!b||!b.closest("#view"))return;
+  const b=e.target.closest("[data-target],[data-pts],[data-q],[data-match],[data-konter],[data-tool],[data-tname],[data-ttab],[data-hid],[data-pen],[data-stc]");if(!b||!b.closest("#view"))return;
   if(b.dataset.hid){openHist(b.dataset.hid);return;}
   if(b.dataset.ttab){tafelTab=b.dataset.ttab;store.set("jaka_ttab",tafelTab);render();return;}
   if(b.dataset.tool==="knecht"){knechtSheet();return;}
@@ -1060,6 +1077,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stlog"){openLog();return;}
   if(b.dataset.tool==="stnew"){snap();tafel().sheet={rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))};tSave();toast("Stände angelegt – Striche direkt eintragen");return;}
+  if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);strokeEditor(i,r);return;}
   if(b.dataset.tool==="stround"){const sh=tafel().sheet;snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));tSave();toast(`Runde ${sh.rounds} hinzugefügt`);return;}
   if(b.dataset.tool==="stplayer"){addPlayerSheet();return;}
   if(b.dataset.pen!==undefined){penaltySheet(+b.dataset.pen);return;}
@@ -1343,9 +1361,9 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
       <div class="stscroll"><table class="stb">
         <thead><tr><th class="nm"></th>${Array.from({length:R},(_,r)=>`<th class="rc">R${r+1}<small>Ø ${fmt1(c.avg[r])}</small></th>`).join("")}<th class="chf">CHF</th></tr></thead>
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];const best=o.played&&lo!=null&&lo!==hi&&o.chf===lo,worst=o.played&&hi!=null&&lo!==hi&&o.chf===hi;
-          return `<tr class="${o.played?"":"np"}${best?" best":""}${worst?" worst":""}"><th class="nm"><button class="pname" data-pen="${i}">${best?"👑 ":""}${esc(row.name)}${o.pen?`<sup class="pen">+${fmt(o.pen)}</sup>`:""}${worst?" 🏮":""}</button></th>${row.c.map((v,r)=>`<td><input class="chalk ${cellCls(v)}" data-sti="${i}" data-str="${r}" value="${esc(v)}" maxlength="4" autocomplete="off" inputmode="text" aria-label="${esc(row.name)} Runde ${r+1}"></td>`).join("")}<td class="chf num">${o.played?fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
+          return `<tr class="${o.played?"":"np"}${best?" best":""}${worst?" worst":""}"><th class="nm"><button class="pname" data-pen="${i}">${best?"👑 ":""}${esc(row.name)}${o.pen?`<sup class="pen">+${fmt(o.pen)}</sup>`:""}${worst?" 🏮":""}</button></th>${row.c.map((v,r)=>`<td><button class="tcell" data-stc="${i}:${r}" aria-label="${esc(row.name)} Runde ${r+1}: ${v==="Ø"?"Durchschnitt":v==="–"?"null":v?v+" Striche":"nicht dabei"}">${tallyCell(v)}</button></td>`).join("")}<td class="chf num">${o.played?fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
         <tfoot><tr><th class="nm">Total</th><td colspan="${R}"></td><td class="chf num">${fmt(c.total)}</td></tr></tfoot></table></div>
-      <div class="stlegend"><span><b class="avg">Ø</b> Schnitt</span><span><b>–</b> null</span><span><b class="pen">+</b> Penalty</span><span>Name antippen = Penalty</span></div>
+      <div class="stlegend"><span><b>𝍸</b> Striche</span><span><b class="avg">Ø</b> Schnitt</span><span><b>–</b> null</span><span><b class="pen">+</b> Penalty</span><span>Feld antippen = ändern</span></div>
     </div>
     <div class="stactions">
       <button data-tool="stround"><b>＋</b><span>Runde</span></button>
@@ -1358,7 +1376,7 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
     <button class="stfinal" data-tool="stfinal"><span class="t1">✓ Abend abschliessen</span><span class="t2">Ergebnis offiziell in die Jasskasse</span></button>
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
     <details class="sthelp"><summary>So wird gerechnet</summary>
-      <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Jedes Feld lässt sich antippen und korrigieren. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`;}
+      <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`;}
 document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=tafel().sheet;if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;tSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);tSave();}});
@@ -1372,6 +1390,29 @@ function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch k
     S.tafel.sheet=null;S.tafel.knecht=null;tafelTab="z";store.set("jaka_ttab","z");view="rank";save();toast("Finales Ergebnis übernommen – in den Ständen ✓");}));}
 
 
+
+
+/* ============ Striche in den Ständen: Kreide-Strichliste + Plus/Minus-Eingabe ============ */
+// 1 Strich = CHF 2. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams (der Gegner "bezahlt die Rechnung").
+function tallySvg(n){n=Math.max(0,n|0);if(!n)return "";const g=Math.ceil(n/5),per=2,rows=Math.ceil(g/per);const gw=19,gh=20,W=Math.min(g,per)*gw+(Math.min(g,per)-1)*4,H=rows*gh+(rows-1)*4;
+  let s="";for(let k=0;k<g;k++){const c=Math.min(5,n-k*5),x0=(k%per)*(gw+4),y0=Math.floor(k/per)*(gh+4);
+    for(let j=0;j<Math.min(c,4);j++){const x=x0+2+j*4.6;s+=`<path d="M${x} ${y0+2}l${(j%2?.5:-.4)} ${gh-4}"/>`;}
+    if(c===5)s+=`<path d="M${x0} ${y0+gh-4}L${x0+gw} ${y0+4}"/>`;}
+  return `<svg class="tally" viewBox="-1 -1 ${W+2} ${H+2}" width="${W+2}" height="${H+2}" aria-hidden="true">${s}</svg>`;}
+const tallyCell=v=>v==="Ø"?'<span class="tavg">Ø</span>':(v==="–"||v==="-")?'<span class="tzero">–</span>':(+v>0?`${tallySvg(+v)}${+v>=10?`<small class="tnum">${+v}</small>`:""}`:'<span class="tempty">·</span>');
+function strokeEditor(i,r){const sh=tafel().sheet;if(!sh||!sh.rows[i])return;const row=sh.rows[i];
+  const d=sheet({title:`${row.name} · Runde ${r+1}`,left:"Schliessen",right:"Fertig",onRight:()=>closeSheet(),body:`<div class="sted">
+      <div class="stedview" id="stedV"></div>
+      <div class="stedpm"><button class="pm" data-pm="-1" aria-label="Ein Strich weniger">−</button><span class="stedn" id="stedN"></span><button class="pm" data-pm="1" aria-label="Ein Strich mehr">+</button></div>
+      <div class="stedq"><button data-sv="–">– null</button><button data-sv="Ø">Ø Schnitt</button><button data-sv="">nicht dabei</button></div>
+      <p class="gf" style="text-align:center">1 Strich = CHF ${fmt(calcSheet(sh).price)}. Änderungen werden sofort gespeichert.</p></div>`});
+  const cur=()=>row.c[r]||"";
+  const show=()=>{const v=cur();const n=+v>0?+v:0;d.querySelector("#stedV").innerHTML=v==="Ø"?'<span class="tavg big">Ø</span>':v==="–"?'<span class="tzero big">–</span>':n?tallySvg(n):'<span class="tempty big">nicht dabei</span>';
+    d.querySelector("#stedN").textContent=v==="Ø"?"Ø":v==="–"?"0":n?`${n} ${n===1?"Strich":"Striche"}`:"–";
+    d.querySelectorAll("[data-sv]").forEach(b=>b.classList.toggle("on",b.dataset.sv===v));};
+  const set=v=>{snap();row.c[r]=v;tSave();show();};
+  d.querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{const v=cur();let n=+v>0?+v:0;n=Math.max(0,n+ +b.dataset.pm);set(n?String(n):"–");});
+  d.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>set(b.dataset.sv));show();}
 
 /* ============ Spieler zu den Ständen hinzufügen (von Hand geführt) ============ */
 function addPlayerSheet(){const sh=tafel().sheet;if(!sh)return;const have=new Set(sh.rows.map(r=>r.id));
