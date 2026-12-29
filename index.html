@@ -503,7 +503,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9.6";let NEW_VERSION=null;
+const APP_VERSION="2.9.7";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1367,8 +1367,11 @@ function takeResult(){const tf=tafel();const st=settle();
   if(!tafelDone(tf)){toast(`Noch nicht fertig: zuerst muss ein Team ${fmt(tf.target)} Punkte erreichen`);return;}
   if(!st.s[0].n&&!st.s[1].n){toast("Noch keine Striche auf der Z-Tafel");return;}
   const col={};tf.teams.forEach((t,i)=>t.players.forEach(id=>{const n=st.s[1-i].n;col[id]=n?String(n):"–";}));
+  // Knecht und alle aktiven Mitglieder, die diese Runde nicht gespielt haben, zahlen den Schnitt
   if(tf.knecht&&!col[tf.knecht])col[tf.knecht]="Ø";
-  const desc=tf.teams.map((t,i)=>`${t.players.map(nm).join(" & ")}: ${st.s[1-i].n} Striche`).join(" · ")+(tf.knecht&&col[tf.knecht]==="Ø"?` · Knecht ${nm(tf.knecht)}: Ø`:"");
+  S.members.filter(m=>m.active).forEach(m=>{if(!col[m.id])col[m.id]="Ø";});
+  const avgIds=Object.keys(col).filter(id=>col[id]==="Ø");
+  const desc=tf.teams.map((t,i)=>`${t.players.map(nm).join(" & ")}: ${st.s[1-i].n} ${st.s[1-i].n===1?"Strich":"Striche"}`).join("\n")+(avgIds.length?`\nØ Schnitt: ${avgIds.map(id=>nm(id)+(id===tf.knecht?" (Knecht)":"")).join(", ")}`:"");
   ask(`Resultat als neue Spalte in die Stände übernehmen?\n${desc}\nDanach wird die Z-Tafel für die nächste Runde geleert.`,"Übernehmen",()=>{
     snap();if(!tf.sheet)tf.sheet={rounds:0,rows:[],date:today(),place:""};const sh=tf.sheet;
     saveHist({round:sh.rounds+1,date:sh.date||today(),place:sh.place||"",col,st:{a:st.s[0].n,b:st.s[1].n},tafel:JSON.parse(JSON.stringify(tf,(k,v)=>k==="sheet"?undefined:v))});
@@ -1437,7 +1440,7 @@ function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH(
   const d=sheet({title:`Runde ${r+1}`,left:"Schliessen",right:"Fertig",onRight:()=>closeSheet(),body:`<div class="red">
       <div class="rednav"><button data-rn="-1" aria-label="Vorherige Runde">‹</button><span id="redH"></span><button data-rn="1" aria-label="Nächste Runde">›</button></div>
       <div class="grp redl" id="redL"></div>
-      <p class="gf">Tippe − / + für Striche. <b>Ø</b> = Schnitt (Knecht), <b>–</b> = null, <b>·</b> = nicht dabei. Jede Änderung wird sofort gespeichert und protokolliert.</p></div>`});
+      <p class="gf">Tippe − / + für Striche. <b>Ø</b> = Schnitt (Knecht oder nicht gespielt), <b>–</b> = null, <b>·</b> = nicht dabei. Jede Änderung wird sofort gespeichert und protokolliert.</p></div>`});
   const draw=()=>{const sh=SH();if(!sh){closeSheet();return;}const c=calcSheet(sh);
     d.querySelector(".hd b").textContent=`Runde ${r+1} von ${sh.rounds}`;
     const sum=sh.rows.reduce((s,row)=>{const v=row.c[r];return s+(+v>0?+v:0);},0);
