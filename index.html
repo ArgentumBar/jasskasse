@@ -282,6 +282,7 @@ button.row:active{background:var(--card2)}
 .rpm{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:var(--card2);color:var(--ink);font:500 24px/1 system-ui,sans-serif}.rpm.p{background:var(--tint);color:#fff}.rpm:active{transform:scale(.93)}
 .redv{width:34px;flex:none;text-align:center;font-size:20px}.redv b{font-weight:700}
 .redq{display:flex;gap:3px;flex:none;margin-left:2px}.redq button{width:30px;height:34px;border:0;border-radius:9px;background:var(--card2);color:var(--ink2);font-weight:700;font-size:15px}.redq button.on{background:var(--tint);color:#fff}
+.stq{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 2px}.stq button{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:22px 8px;display:flex;flex-direction:column;gap:4px;align-items:center}.stq b{font-size:20px}.stq span{color:var(--ink2);font-size:14px}.stq button:active{background:var(--tint);color:#fff}
 .sted{padding:8px 4px 0}
 .stedview{min-height:120px;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 140% at 30% 0%,#3d4f47,#26332e);border:7px solid #8a5a2b;border-radius:16px;margin-bottom:14px;padding:14px}
 .stedview .tally{transform:scale(2.1);transform-origin:center}
@@ -502,7 +503,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9.5";let NEW_VERSION=null;
+const APP_VERSION="2.9.6";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1102,10 +1103,10 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{tafel().sheet=null;tSave();});return;}
   if(b.dataset.target){snap();tafel().target=+b.dataset.target;tSave();}
   else if(b.dataset.pts)pointsSheet(+b.dataset.pts);
-  else if(b.dataset.q)addPoints(+b.dataset.q,+b.dataset.n);
+  else if(b.dataset.q){const i=+b.dataset.q,n=+b.dataset.n;if(n===20)stoeckSheet(i);else addPoints(i,n);}
   else if(b.dataset.match)matchSheet(+b.dataset.match,"match");
-  else if(b.dataset.berg!=null){const tf=tafel(),i=+b.dataset.berg;snap();tf.berg=tf.berg===i?null:i;tSave();toast(tf.berg===i?"⛰ Berg-Strich für "+(tf.teams[i].players.map(nm).join(" & ")||tf.teams[i].name):"Berg-Strich entfernt");}
-  else if(b.dataset.sieg!=null){const tf=tafel(),i=+b.dataset.sieg;snap();tf.sieg=tf.sieg===i?null:i;tSave();toast(tf.sieg===i?"🏆 2 Sieg-Striche für "+(tf.teams[i].players.map(nm).join(" & ")||tf.teams[i].name):"Sieg-Striche entfernt");}
+  else if(b.dataset.berg!=null)assignBS("berg",+b.dataset.berg);
+  else if(b.dataset.sieg!=null)assignBS("sieg",+b.dataset.sieg);
   else if(b.dataset.konter)matchSheet(+b.dataset.konter,"konter");
   else if(b.dataset.tname)teamSheet(+b.dataset.tname);
   else if(b.dataset.tool==="undo"){const s=undoStack.pop();if(s){S.tafel=JSON.parse(s);save();}}
@@ -1115,6 +1116,17 @@ document.addEventListener("click",e=>{
   else if(b.dataset.tool==="new")ask("Tafel löschen und neu beginnen? Die Teams bleiben.","Neue Tafel",()=>{snap();resetTafel();save();});
 });
 // Match / Kontermatch: Stufe wählen. Striche fix (Match 1, Konter 2), Punkte 257 × Stufe.
+// Berg / Sieg: gehört immer nur einem Team. Wechsel zum anderen Team nur nach Rückfrage.
+function assignBS(k,i){const tf=tafel(),tn=j=>tf.teams[j].players.map(nm).join(" & ")||tf.teams[j].name;
+  const L=k==="berg"?{w:"Berg",ic:"⛰",st:"den Berg-Strich"}:{w:"Sieg",ic:"🏆",st:"die 2 Sieg-Striche"};
+  const apply=v=>{snap();tafel()[k]=v;tSave();toast(v===i?`${L.ic} ${L.w} für ${tn(i)}`:`${L.w} entfernt`);};
+  if(tf[k]===i){apply(null);return;}
+  if(tf[k]!=null){ask(`${L.w} wirklich wechseln?\n${L.ic} Er gehört zurzeit ${tn(tf[k])}.\nDanach bekommt ${tn(i)} ${L.st}.`,`${L.w} zu ${tn(i)} wechseln`,()=>apply(i));return;}
+  apply(i);}
+// Stöck: einfach (20) oder doppelt (40) schreiben
+function stoeckSheet(i){const tf=tafel(),tn=tf.teams[i].players.map(nm).join(" & ")||tf.teams[i].name;
+  const d=sheet({title:"Stöck",body:`<p class="gf" style="text-align:center;margin:6px 0 0">für <b>${esc(tn)}</b> – wie schreiben?</p><div class="stq"><button data-sq="20"><b>Einfach</b><span>20 Punkte</span></button><button data-sq="40"><b>Doppelt</b><span>40 Punkte</span></button></div>`});
+  d.querySelectorAll("[data-sq]").forEach(b=>b.onclick=()=>{closeSheet();addPoints(i,+b.dataset.sq);toast(`Stöck ${b.dataset.sq==="40"?"doppelt":"einfach"} (+${b.dataset.sq})`);});}
 function matchSheet(ti,kind){const t=tafel().teams[ti];const K=kind==="konter";
   if(erase){snap();if(K)t.konter=Math.max(0,t.konter-1);else t.match=Math.max(0,t.match-1);tSave();toast((K?"Kontermatch":"Match")+"-Strich radiert");return;}
   const d=document.createElement("div");d.className="alert";
