@@ -74,6 +74,8 @@ button{font:inherit;color:inherit}
 .top.scrolled{border-bottom-color:var(--sep)}
 .top .bar{height:44px;display:flex;align-items:center;justify-content:center;position:relative}
 .top .small{font-weight:600;font-size:17px;opacity:0;transition:opacity .2s}
+/* schmale Handys: Titel links neben dem Logo, damit er nicht mit Update/Live kollidiert */
+@media (max-width:420px){.top .bar{justify-content:flex-start}.top .small{margin-left:48px;font-size:16px;max-width:calc(100% - 48px - 190px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tupd b{display:none}.tupd.on::after{content:" ↑"}}
 .top.scrolled .small{opacity:1}
 .top .tright{position:absolute;right:40px;display:flex;align-items:center;gap:8px}
 .top .sync{font-size:12px;font-weight:600;color:var(--ink2);display:flex;align-items:center;gap:5px}
@@ -197,7 +199,7 @@ button.row:active{background:var(--card2)}
 .pen{color:#ff8a80;font-weight:800;font-size:.72em;margin-left:3px;vertical-align:super;line-height:0;letter-spacing:.2px}
 .pname{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .penin{display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:14px}.penin .in{width:72px;text-align:right}
-.tupd{border:0;background:transparent;color:var(--ink2);opacity:.45;font:600 13px/1 inherit;padding:4px 6px;border-radius:999px}
+.tupd{border:0;background:transparent;color:var(--ink2);opacity:.6;font:600 12px/1 system-ui,sans-serif;padding:4px 6px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}.tupd b{font-weight:700}
 .tupd.on{opacity:1;background:rgba(52,199,89,.18);color:#4cd964;padding:4px 9px;cursor:pointer;animation:updp 2s ease-in-out infinite}
 @keyframes updp{50%{transform:scale(1.02)}}
 .kasse{background:linear-gradient(160deg,rgba(40,56,48,.92),rgba(24,32,28,.92));border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px 18px;margin-bottom:8px}
@@ -469,14 +471,16 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.7";let NEW_VERSION=null;
+const APP_VERSION="2.7.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
     const nv=verNum(j.v)>verNum(APP_VERSION)?j.v:null;if(nv!==NEW_VERSION){NEW_VERSION=nv;updBtn();}}catch(e){}}
 function updBtn(){const b=document.getElementById("tupd");if(!b)return;
-  if(NEW_VERSION){b.disabled=false;b.classList.add("on");b.textContent="↻ Update";b.title="Neue Version verfügbar – antippen zum Aktualisieren";b.setAttribute("data-upd","");}
-  else{b.disabled=true;b.classList.remove("on");b.textContent="↻";b.title="App ist aktuell";b.removeAttribute("data-upd");}}
+  // laufende Version immer im Knopf sichtbar; bei neuer Version wird er grün
+  if(NEW_VERSION){b.disabled=false;b.classList.add("on");b.innerHTML=`↻ v${esc(APP_VERSION)} <b>· Update</b>`;b.title="Neue Version verfügbar – antippen zum Aktualisieren";b.setAttribute("data-upd","");}
+  else{b.disabled=true;b.classList.remove("on");b.textContent=`↻ v${APP_VERSION}`;b.title="App ist aktuell";b.removeAttribute("data-upd");}}
+setTimeout(updBtn,0);
 async function doUpdate(){const b=document.getElementById("tupd");if(b){b.textContent="⏳";b.disabled=true;}
   try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update();}catch(e){}
   try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}catch(e){}
