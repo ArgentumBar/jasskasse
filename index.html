@@ -299,6 +299,7 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .asgr{background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px}.asgn{font-size:15px}.asgn .s{display:block;font-size:12px;color:var(--ink2);margin-top:2px}
 .asgc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.asgc button{border:0;border-radius:16px;padding:8px 12px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:600}
 .asgc button.on{background:var(--tint);color:#fff}.asgc button.g{color:var(--ink2)}
+.stview{margin-bottom:6px}.stview .tcell,.stview .pname{pointer-events:none}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -533,7 +534,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.4.1";let NEW_VERSION=null;
+const APP_VERSION="3.5";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -930,7 +931,13 @@ function openGame(id){
   const d=sheet({title:fdate(g.date),left:"Schliessen",right:"Bearbeiten",onRight:()=>editGame(id),body:`
     <h1 class="lt" style="margin-top:4px">${esc(g.place)}</h1><p class="lsub">${p.length} Spieler · total ${chf(gTotal(g))}</p>
     ${allSame?`<p class="gf" style="margin:-6px 4px 10px">Alle haben gleich viel bezahlt, heute gibt es keine Könige.</p>`:""}
-    <div class="grp">${p.map(([pid,a],i)=>{const mt=metal(a),hz=holzIdx(i);return `<div class="row ind${hz?" holzrow":""}">${mt?`<span class="kmini ${mt}"><img src="data:image/webp;base64,${KING[mt]}" alt="König in ${ML[mt]}"><span class="pav">${avatar(pid)}</span></span>`:hz?holzAv(pid):avatar(pid)}<span class="g"><span class="t">${rank(a)}. ${esc(nm(pid))}${g.pen&&g.pen[pid]?`<sup class="pen">+${fmt(g.pen[pid])}</sup>`:""}${!allSame&&a===worst?" 🏮":""}</span>${hz?'<span class="holz">Holzklasse</span>':""}<span class="meter"><i style="width:${a/max*100}%"></i></span></span><span class="v num">${chf(a)}</span></div>`;}).join("")}</div>`});
+    <div class="grp">${p.map(([pid,a],i)=>{const mt=metal(a),hz=holzIdx(i);return `<div class="row ind${hz?" holzrow":""}">${mt?`<span class="kmini ${mt}"><img src="data:image/webp;base64,${KING[mt]}" alt="König in ${ML[mt]}"><span class="pav">${avatar(pid)}</span></span>`:hz?holzAv(pid):avatar(pid)}<span class="g"><span class="t">${rank(a)}. ${esc(nm(pid))}${g.pen&&g.pen[pid]?`<sup class="pen">+${fmt(g.pen[pid])}</sup>`:""}${!allSame&&a===worst?" 🏮":""}</span>${hz?'<span class="holz">Holzklasse</span>':""}<span class="meter"><i style="width:${a/max*100}%"></i></span></span><span class="v num">${chf(a)}</span></div>`;}).join("")}</div>
+    ${g.photo?`<div class="gh">📷 Jasstafel</div><div class="stph gph"><div class="stphl" id="gPh">Foto wird geladen …</div></div>`:""}
+    ${g.sheet&&g.sheet.rounds&&g.sheet.rows&&g.sheet.rows.length?`<div class="gh">Stände</div>${drawStaende(g.sheet,"view")}`:""}`});
+  if(g.photo){const box=d.querySelector(".gph");const show=src=>{if(!src||!box)return;box.innerHTML=`<img src="${src}" alt="Jasstafel als Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`;box.querySelector("img").onclick=()=>showPhotoViewer(src);};
+    const th=stPhotoMem[g.photo]||((photoCache.res||[]).find(x=>x.id===g.photo)||{}).thumb;if(th)show(th);
+    if(!stPhotoMem[g.photo]&&online()){const {fs,db}=FB;fs.getDoc(fs.doc(db,"photofull",g.photo)).then(s=>{if(s.exists()){stPhotoMem[g.photo]=s.data().data;show(stPhotoMem[g.photo]);}else if(!th&&box)box.innerHTML='<div class="stphl">Foto nicht mehr vorhanden</div>';}).catch(()=>{if(!th&&box)box.innerHTML='<div class="stphl">Foto konnte nicht geladen werden</div>';});}
+    else if(!th&&box)box.innerHTML='<div class="stphl">Foto nur online sichtbar</div>';}
 }
 
 /* ---- Spieler ---- */
@@ -1475,7 +1482,7 @@ function takeResult(){const tf=tafel();const st=settle();
     sortRows(sh);
     sh.rounds++;sh.rows.forEach(r=>r.c.push(col[r.id]||""));
     resetTafel();tafelTab="st";store.set("jaka_ttab","st");tSave();toast(`Runde ${sh.rounds} in die Stände übernommen ✓`);});}
-function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==="foto";
+function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==="foto",VIEW=mode==="view";
   if(!sh||!sh.rounds)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Stände</b><br>Ihr könnt die Stände direkt hier von Hand führen. Oder ihr spielt auf der Z-Tafel und übernehmt jede fertige Runde mit «Resultat übernehmen».</p>
     <button class="btn p" data-tool="stnew">Stände von Hand beginnen</button><button class="btn" data-ttab="z" style="margin-top:8px">Zur Z-Tafel</button></div>`;
   const c=calcSheet(sh);const R=sh.rounds;
@@ -1483,21 +1490,22 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
   const pl=c.out.map((o,i)=>({o,i})).filter(x=>x.o.played&&byId(sh.rows[x.i].id));
   const lo=pl.length>1?Math.min(...pl.map(x=>x.o.chf)):null,hi=pl.length>1?Math.max(...pl.map(x=>x.o.chf)):null;
   const cellCls=v=>v==="Ø"?"avg":(v==="–"||v==="-")?"zero":"";
-  return `<div class="stmeta">
+  const slate=`<div class="slate stslate${VIEW?" stview":""}">`;
+  return `${VIEW?"":`<div class="stmeta">
       <label class="stchip"><span>📅</span><input type="date" data-stf="date" value="${sh.date||today()}" aria-label="Datum"></label>
       <label class="stchip grow"><span>📍</span><input data-stf="place" value="${esc(sh.place||"")}" placeholder="Ort eingeben" aria-label="Ort"></label></div>
-    ${(()=>{if(FOTO||!sh.photo&&!(sh.photoLocal&&stPhotoMem.local))return "";const src=stPhotoSrc(sh);const hide=store.get("jaka_stphoto")==="0";
+`}${(()=>{if(VIEW||FOTO||!sh.photo&&!(sh.photoLocal&&stPhotoMem.local))return "";const src=stPhotoSrc(sh);const hide=store.get("jaka_stphoto")==="0";
       return `<div class="stph${hide?" off":""}"><div class="stphh"><span>📷 Tafel-Foto</span><button data-tool="stphtog">${hide?"Einblenden":"Ausblenden"}</button></div>${hide?"":src?`<img src="${src}" data-tool="stphoto" alt="Tafel-Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`:`<div class="stphl">Foto wird geladen …</div>`}</div>`;})()}
-    <div class="slate stslate">
+    ${slate}
       <div class="sthead"><span class="stt">Stände</span><span class="stsub">${esc(sh.place||"")}${sh.place?" · ":""}${R} ${R===1?"Runde":"Runden"}</span></div>
       <div class="stscroll"><table class="stb">
         <thead><tr><th class="nm"></th>${Array.from({length:R},(_,r)=>`<th class="rc">R${r+1}<small>Ø ${avgChf(c,r)}</small></th>`).join("")}<th class="chf">CHF</th></tr></thead>
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];const guest=!byId(row.id);const best=!guest&&o.played&&lo!=null&&lo!==hi&&o.chf===lo,worst=!guest&&o.played&&hi!=null&&lo!==hi&&o.chf===hi;
           return `<tr class="${o.played?"":"np"}${best?" best":""}${worst?" worst":""}"><th class="nm"><button class="pname" data-pen="${i}">${best?"👑 ":""}${esc(row.name)}${row.ask?'<span class="gtag q">?</span>':guest?'<span class="gtag">Gast</span>':""}${o.pen?`<sup class="pen">+${fmt(o.pen)}</sup>`:""}${worst?" 🏮":""}</button></th>${row.c.map((v,r)=>`<td><button class="tcell" data-stc="${i}:${r}" aria-label="${esc(row.name)} Runde ${r+1}: ${v==="Ø"?"Durchschnitt":v==="–"?"null":v?v+" Striche":"nicht dabei"}">${tallyCell(v)}</button></td>`).join("")}<td class="chf num">${o.played?fmt(o.chf):"–"}</td></tr>`;}).join("")}</tbody>
         <tfoot><tr><th class="nm">Total</th><td colspan="${R}"></td><td class="chf num">${fmt(c.total)}</td></tr></tfoot></table></div>
-      <div class="stlegend"><span><b>𝍸</b> Striche</span><span><b class="avg">Ø</b> Schnitt</span><span><b>–</b> null</span><span><b class="pen">+</b> Penalty</span><span>Feld antippen = ändern</span></div>
+      <div class="stlegend"><span><b>𝍸</b> Striche</span><span><b class="avg">Ø</b> Schnitt</span><span><b>–</b> null</span><span><b class="pen">+</b> Penalty</span>${VIEW?"":"<span>Feld antippen = ändern</span>"}</div>
     </div>
-    <div class="stactions">
+    ${VIEW?"":`    <div class="stactions">
       <button data-tool="stround"><b>＋</b><span>Runde</span></button>
       <button data-tool="stplayer"><b>＋</b><span>Spieler</span></button>
       <button data-tool="stpen"><b>＋</b><span>Penalty</span></button>
@@ -1508,7 +1516,7 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
     <button class="stfinal" data-tool="stfinal"><span class="t1">✓ Abend abschliessen</span><span class="t2">Ergebnis offiziell in die Jasskasse</span></button>
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
     <details class="sthelp"><summary>So wird gerechnet</summary>
-      <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`;}
+      <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`}`;}
 document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
