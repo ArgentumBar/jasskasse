@@ -471,7 +471,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.7.1";let NEW_VERSION=null;
+const APP_VERSION="2.7.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -492,7 +492,10 @@ setInterval(checkVersion,5*60*1000);setTimeout(checkVersion,1500);
 const pack=()=>{const o={};KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k];});o.updated=new Date().toISOString();return JSON.parse(JSON.stringify(o));};
 function save(){store.set(LS,JSON.stringify(S));
   if(FB){const after=pack();const entries=lastSaved?diffLog(lastSaved,after):[];
-    FB.setDoc(FB.ref,after).then(()=>{writeLog(entries);}).catch(()=>toast("Speichern fehlgeschlagen"));lastSaved=after;}
+    // Erst ganzer Datensatz; erlauben die Regeln das (noch) nicht, nur die Tafel/Stände speichern
+    FB.setDoc(FB.ref,after).then(()=>{writeLog(entries);}).catch(err=>{
+      if(String(err&&err.code||err).includes("permission"))FB.fs.updateDoc(FB.ref,{tafel:after.tafel??null}).then(()=>writeLog(entries.filter(e=>e.k==="Stände"||e.k==="Penalty"))).catch(()=>toast("Speichern fehlgeschlagen"));
+      else toast("Speichern fehlgeschlagen");});lastSaved=after;}
   render();}
 function setSync(live,txt){const el=document.getElementById("sync");el.classList.toggle("live",!!live);el.querySelector("span").textContent=live?"Live":(txt||"Lokal");}
 // Firebase-Web-Config des Clubs (öffentlich, kein Geheimnis). Wird beim Online-Stellen eingetragen.
