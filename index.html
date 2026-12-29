@@ -294,6 +294,8 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ink3);border-top-color:var(--tint);animation:spin 0.8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .fotoact{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}.fotoact .btn{margin:0}
 .gtag{font:600 11px system-ui,sans-serif;margin-left:6px;padding:2px 6px;border-radius:6px;background:rgba(244,241,232,.18);color:#f4f1e8;vertical-align:middle}
+.frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
+.stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
 .stphh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-weight:600;font-size:15px}.stphh button{border:0;background:none;color:var(--tint);font-size:15px;font-weight:600;padding:4px 0}
 .stph img{display:block;width:100%;max-height:52vh;object-fit:contain;background:#000;cursor:zoom-in}.stphs{display:block;text-align:center;font-size:12px;color:var(--ink2);padding:6px 0 8px}.stphl{padding:30px;text-align:center;color:var(--ink2)}
@@ -526,7 +528,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.3.1";let NEW_VERSION=null;
+const APP_VERSION="3.4";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -691,7 +693,7 @@ function settingsSheet(){
   d.querySelector("[data-pw]").onclick=e=>{const on=!PREF.wake;store.set("jaka_wake",on?"1":"0");e.currentTarget.classList.toggle("on",on);updWake();};
   d.querySelector("[data-pt]").onclick=e=>{tisch=!tisch;store.set("jaka_tisch",tisch?"1":"");e.currentTarget.classList.toggle("on",tisch);render();};}
 let view=["rank","games","tafel","chat"].includes(PREF.start)?PREF.start:"rank";
-const TITLES={rank:"Rangliste",games:"Jassabende",players:"Spieler",tafel:"Jasstafel",more:"Mehr",photos:"Bilder",chat:"Alpäbuebe Chat"};
+const TITLES={fotores:"Resultat aus Foto",rank:"Rangliste",games:"Jassabende",players:"Spieler",tafel:"Jasstafel",more:"Mehr",photos:"Bilder",chat:"Alpäbuebe Chat"};
 // Berg-Ritual: sobald ein Team als erstes den Berg erreicht -> "Achtung, es wird geraucht!"
 let prevBerg;
 // Club-Einstellungen (für alle gleich, werden synchronisiert)
@@ -711,7 +713,7 @@ function showSmoke(team,berg){document.querySelector(".smoke")?.remove();
   document.body.appendChild(d);setTimeout(()=>d.remove(),9000);}
 function render(){
   bergCheck();
-  document.querySelectorAll("#tabs button[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  document.querySelectorAll("#tabs button[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===(view==="fotores"?"photos":view)));
   $("#smallTitle").textContent=TITLES[view];
   $("#view").innerHTML=V[view]();decorate();
   const cb=$("#chatBar");if(cb){cb.hidden=!(view==="chat"&&online());document.body.classList.toggle("inchat",view==="chat");}
@@ -744,6 +746,7 @@ function decorate(){const v=$("#view");const off=[...view].reduce((a,c)=>a+c.cha
   if(["rank","games","more","players"].includes(view))v.insertAdjacentHTML("beforeend",clubFoot());}
 const V={
 tafel(){return drawTafel();},
+fotores(){return drawFotoRes();},
 photos(){return drawPhotos();},
 chat(){return drawChat();},
 rank(){
@@ -1172,18 +1175,19 @@ document.addEventListener("click",e=>{
   if(b.dataset.ttab){tafelTab=b.dataset.ttab;store.set("jaka_ttab",tafelTab);render();return;}
   if(b.dataset.tool==="knecht"){knechtSheet();return;}
   if(b.dataset.tool==="take"){takeResult();return;}
-  if(b.dataset.tool==="stfinal"){finalStaende();return;}
+  if(b.dataset.tool==="stfinal"){view==="fotores"?finalFoto():finalStaende();return;}
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stphoto"){openStPhoto();return;}
+  if(/^foto/.test(b.dataset.tool||"")){fotoTool(b.dataset.tool);return;}
   if(b.dataset.tool==="stphtog"){store.set("jaka_stphoto",store.get("jaka_stphoto")==="0"?"1":"0");render();return;}
   if(b.dataset.tool==="stlog"){openLog();return;}
   if(b.dataset.tool==="stnew"){snap();tafel().sheet={rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))};tSave();toast("Stände angelegt – Striche direkt eintragen");return;}
-  if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);const sh=tafel().sheet;roundEditor(r,sh&&sh.rows[i]&&sh.rows[i].id);return;}
-  if(b.dataset.tool==="stround"){const sh=tafel().sheet;snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));tSave();roundEditor(sh.rounds-1);return;}
+  if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);const sh=curSheet();roundEditor(r,sh&&sh.rows[i]&&sh.rows[i].id);return;}
+  if(b.dataset.tool==="stround"){const sh=curSheet();snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));curSave();roundEditor(sh.rounds-1);return;}
   if(b.dataset.tool==="stplayer"){addPlayerSheet();return;}
   if(b.dataset.pen!==undefined){penaltySheet(+b.dataset.pen);return;}
-  if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+tafel().sheet.rounds+") löschen?","Löschen",()=>{const sh=tafel().sheet;sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)tafel().sheet=null;tSave();});return;}
-  if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{tafel().sheet=null;tSave();});return;}
+  if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+curSheet().rounds+") löschen?","Löschen",()=>{const sh=curSheet();sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)curSetSheet(null);curSave();});return;}
+  if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{curSetSheet(null);curSave();});return;}
   if(b.dataset.target){snap();tafel().target=+b.dataset.target;tSave();}
   else if(b.dataset.pts)pointsSheet(+b.dataset.pts);
   else if(b.dataset.q){const i=+b.dataset.q,n=+b.dataset.n;if(n===20)stoeckSheet(i);else addPoints(i,n);}
@@ -1466,7 +1470,7 @@ function takeResult(){const tf=tafel();const st=settle();
     sortRows(sh);
     sh.rounds++;sh.rows.forEach(r=>r.c.push(col[r.id]||""));
     resetTafel();tafelTab="st";store.set("jaka_ttab","st");tSave();toast(`Runde ${sh.rounds} in die Stände übernommen ✓`);});}
-function drawStaende(){const tf=tafel();const sh=tf.sheet;
+function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==="foto";
   if(!sh||!sh.rounds)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Stände</b><br>Ihr könnt die Stände direkt hier von Hand führen. Oder ihr spielt auf der Z-Tafel und übernehmt jede fertige Runde mit «Resultat übernehmen».</p>
     <button class="btn p" data-tool="stnew">Stände von Hand beginnen</button><button class="btn" data-ttab="z" style="margin-top:8px">Zur Z-Tafel</button></div>`;
   const c=calcSheet(sh);const R=sh.rounds;
@@ -1477,7 +1481,7 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
   return `<div class="stmeta">
       <label class="stchip"><span>📅</span><input type="date" data-stf="date" value="${sh.date||today()}" aria-label="Datum"></label>
       <label class="stchip grow"><span>📍</span><input data-stf="place" value="${esc(sh.place||"")}" placeholder="Ort eingeben" aria-label="Ort"></label></div>
-    ${(()=>{if(!sh.photo&&!(sh.photoLocal&&stPhotoMem.local))return "";const src=stPhotoSrc(sh);const hide=store.get("jaka_stphoto")==="0";
+    ${(()=>{if(FOTO||!sh.photo&&!(sh.photoLocal&&stPhotoMem.local))return "";const src=stPhotoSrc(sh);const hide=store.get("jaka_stphoto")==="0";
       return `<div class="stph${hide?" off":""}"><div class="stphh"><span>📷 Tafel-Foto</span><button data-tool="stphtog">${hide?"Einblenden":"Ausblenden"}</button></div>${hide?"":src?`<img src="${src}" data-tool="stphoto" alt="Tafel-Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`:`<div class="stphl">Foto wird geladen …</div>`}</div>`;})()}
     <div class="slate stslate">
       <div class="sthead"><span class="stt">Stände</span><span class="stsub">${esc(sh.place||"")}${sh.place?" · ":""}${R} ${R===1?"Runde":"Runden"}</span></div>
@@ -1493,16 +1497,16 @@ function drawStaende(){const tf=tafel();const sh=tf.sheet;
       <button data-tool="stplayer"><b>＋</b><span>Spieler</span></button>
       <button data-tool="stpen"><b>＋</b><span>Penalty</span></button>
       <button data-tool="stdel"><b>↶</b><span>Spalte weg</span></button>
-      <button data-tool="stclear" class="danger"><b>⌫</b><span>Leeren</span></button>
-      <button data-tool="stlog"><b>📜</b><span>Protokoll</span></button>
+      ${FOTO?`<button data-tool="fotoreread"><b>✨</b><span>Neu lesen</span></button><button data-tool="fotodiscard" class="danger"><b>⌫</b><span>Verwerfen</span></button>`:`<button data-tool="stclear" class="danger"><b>⌫</b><span>Leeren</span></button>
+      <button data-tool="stlog"><b>📜</b><span>Protokoll</span></button>`}
     </div>
     <button class="stfinal" data-tool="stfinal"><span class="t1">✓ Abend abschliessen</span><span class="t2">Ergebnis offiziell in die Jasskasse</span></button>
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
     <details class="sthelp"><summary>So wird gerechnet</summary>
       <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`;}
-document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=tafel().sheet;if(!sh)return;
-  if(x.dataset.stf){sh[x.dataset.stf]=x.value;tSave();}
-  else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);tSave();}});
+document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
+  if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
+  else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
 function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
   if(!(sh.place||"").trim()){toast("Bitte Ort eingeben");return;}
   const c=calcSheet(sh);const amounts={};c.out.forEach((o,i)=>{const row=sh.rows[i];if(o.played&&row.id&&byId(row.id))amounts[row.id]=o.chf;});
@@ -1526,12 +1530,12 @@ function tallySvg(n){n=Math.max(0,n|0);if(!n)return "";const g=Math.ceil(n/5),pe
 const tallyCell=v=>v==="Ø"?'<span class="tavg">Ø</span>':(v==="–"||v==="-")?'<span class="tzero">–</span>':(+v>0?`${tallySvg(+v)}${+v>=10?`<small class="tnum">${+v}</small>`:""}`:'<span class="tempty">·</span>');
 // Ganze Runde als Übersicht bearbeiten. WICHTIG: Stände bei jedem Klick frisch holen –
 // ein Live-Update aus Firebase ersetzt das Objekt, alte Verweise würden ins Leere schreiben.
-function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH().rounds)return;
+function roundEditor(r,focusId){const SH=()=>curSheet();if(!SH()||r<0||r>=SH().rounds)return;
   const d=sheet({title:`Runde ${r+1}`,left:"Schliessen",right:"Fertig",onRight:()=>closeSheet(),body:`<div class="red">
-      ${(()=>{const src=stPhotoSrc(SH());return src?`<div class="redph"><img src="${src}" data-redph alt="Tafel-Foto, tippen zum Vergrössern"></div>`:"";})()}
+      ${(()=>{const src=view==="fotores"?(fotoDraft&&fotoDraft.src):stPhotoSrc(SH());return src?`<div class="redph"><img src="${src}" data-redph alt="Tafel-Foto, tippen zum Vergrössern"></div>`:"";})()}
       <div class="rednav"><button data-rn="-1" aria-label="Vorherige Runde">‹</button><span id="redH"></span><button data-rn="1" aria-label="Nächste Runde">›</button></div>
       <div class="grp redl" id="redL"></div>
-      <p class="gf">Tippe − / + für Striche. <b>Ø</b> = Schnitt (Knecht oder nicht gespielt), <b>–</b> = null, <b>·</b> = nicht dabei. Jede Änderung wird sofort gespeichert und protokolliert.</p></div>`});
+      <p class="gf">Tippe − / + für Striche. <b>Ø</b> = Schnitt (Knecht oder nicht gespielt), <b>–</b> = null, <b>·</b> = nicht dabei. ${view==="fotores"?"Jede Änderung wird sofort auf diesem Handy gespeichert.":"Jede Änderung wird sofort gespeichert und protokolliert."}</p></div>`});
   const draw=()=>{const sh=SH();if(!sh){closeSheet();return;}const c=calcSheet(sh);
     d.querySelector(".hd b").textContent=`Runde ${r+1} von ${sh.rounds}`;
     const sum=sh.rows.reduce((s,row)=>{const v=row.c[r];return s+(+v>0?+v:0);},0);
@@ -1543,7 +1547,7 @@ function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH(
         <div class="rednm"><span>${esc(row.name)}</span><span class="redt">${n?tallySvg(Math.min(n,20)):""}</span></div>
         <button class="rpm" data-d="-1" aria-label="${esc(row.name)} ein Strich weniger">−</button><span class="redv">${val}</span><button class="rpm p" data-d="1" aria-label="${esc(row.name)} ein Strich mehr">+</button>
         <span class="redq"><button data-v="Ø" class="${v==="Ø"?"on":""}">Ø</button><button data-v="–" class="${v==="–"||v==="-"?"on":""}">–</button><button data-v="" class="${v===""?"on":""}">·</button></span></div>`;}).join("");};
-  const setV=(id,fn)=>{const sh=SH();const row=sh&&sh.rows.find(x=>x.id===id);if(!row)return;snap();while(row.c.length<sh.rounds)row.c.push("");row.c[r]=fn(row.c[r]||"");focusId=id;tSave();draw();};
+  const setV=(id,fn)=>{const sh=SH();const row=sh&&sh.rows.find(x=>x.id===id);if(!row)return;snap();while(row.c.length<sh.rounds)row.c.push("");row.c[r]=fn(row.c[r]||"");focusId=id;curSave();draw();};
   d.addEventListener("click",e=>{if(e.target.closest("[data-redph]")){showPhotoViewer(e.target.src);return;}const nav=e.target.closest("[data-rn]");if(nav){r+= +nav.dataset.rn;draw();return;}
     const rowEl=e.target.closest("[data-ri]");if(!rowEl)return;const id=SH().rows[+rowEl.dataset.ri].id;
     const pm=e.target.closest("[data-d]");if(pm){setV(id,v=>{const n=Math.max(0,(+v>0?+v:0)+ +pm.dataset.d);return n?String(n):"–";});return;}
@@ -1551,22 +1555,22 @@ function roundEditor(r,focusId){const SH=()=>tafel().sheet;if(!SH()||r<0||r>=SH(
   draw();}
 
 /* ============ Spieler zu den Ständen hinzufügen (von Hand geführt) ============ */
-function addPlayerSheet(){const sh=tafel().sheet;if(!sh)return;const have=new Set(sh.rows.map(r=>r.id));
+function addPlayerSheet(){const sh=curSheet();if(!sh)return;const have=new Set(sh.rows.map(r=>r.id));
   const list=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)).filter(m=>!have.has(m.id));
   const d=sheet({title:"Spieler hinzufügen",body:list.length?`<div class="grp" style="margin-top:6px">${list.map(m=>`<button class="row ind" data-addp="${m.id}">${avatar(m.id)}<span class="g t">${esc(m.name)}${m.active?"":' <span class="s">(passiv)</span>'}</span><span class="v" style="color:var(--tint);font-weight:700">＋</span></button>`).join("")}</div><p class="gf">Leere Felder heissen «nicht dabei» und zählen nicht für den Ø.</p>`:'<p class="gf" style="margin:14px 4px">Alle Mitglieder stehen schon in den Ständen.</p>'});
-  d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const sh=tafel().sheet;if(!sh)return;const id=b.dataset.addp;if(sh.rows.some(x=>x.id===id)){closeSheet();return;}sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
-    sortRows(sh);closeSheet();tSave();toast(nm(id)+" hinzugefügt");});}
+  d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const sh=curSheet();if(!sh)return;const id=b.dataset.addp;if(sh.rows.some(x=>x.id===id)){closeSheet();return;}sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
+    sortRows(sh);closeSheet();curSave();toast(nm(id)+" hinzugefügt");});}
 /* ============ Penalty in den Ständen ============ */
-function penaltySheet(focus){const sh=tafel().sheet;if(!sh)return;
+function penaltySheet(focus){const sh=curSheet();if(!sh)return;
   // alle aktiven Mitglieder anbieten; wer noch nicht in den Ständen steht, wird beim Speichern ergänzt
   const ids=[...new Set([...sh.rows.map(r=>r.id).filter(Boolean),...S.members.filter(m=>m.active).map(m=>m.id)])];
   const cur=id=>{const r=sh.rows.find(x=>x.id===id);return r&&r.pen?r.pen:"";};
-  const d=sheet({title:"Penalty vergeben",right:"Sichern",onRight:()=>{snap();const sh=tafel().sheet;if(!sh){closeSheet();return;}
+  const d=sheet({title:"Penalty vergeben",right:"Sichern",onRight:()=>{snap();const sh=curSheet();if(!sh){closeSheet();return;}
       d.querySelectorAll("[data-pid]").forEach(inp=>{const id=inp.dataset.pid;const v=Math.max(0,Math.round((parseFloat(String(inp.value).replace(",","."))||0)*20)/20);
         let r=sh.rows.find(x=>x.id===id);if(!r&&v){r={id,name:nm(id),c:Array(sh.rounds).fill(""),w:""};sh.rows.push(r);}
         if(r){if(v)r.pen=v;else delete r.pen;}});
       sortRows(sh);
-      closeSheet();tSave();toast("Penaltys gespeichert ✓");},
+      closeSheet();curSave();toast("Penaltys gespeichert ✓");},
     body:`<p class="gf" style="margin:6px 4px 10px">Betrag in CHF. Er erscheint hellrot beim Namen und wird zum Total dazugezählt, zählt aber nicht für den Ø. Leer oder 0 = keine Penalty.</p>
     <div class="grp">${ids.map(id=>`<label class="row ind">${avatar(id)}<span class="g t">${esc(nm(id))}</span><span class="penin"><span>CHF</span><input class="in" data-pid="${id}" type="text" inputmode="decimal" value="${cur(id)}" placeholder="0"></span></label>`).join("")}</div>
     <div class="tools" style="margin-top:10px">${[2,5,10,20].map(v=>`<button data-qp="${v}">+${v}</button>`).join("")}</div>
@@ -1677,47 +1681,59 @@ function sheetMsgs(c,sh){let h="";
   if(c.warn)h+=`<div class="warnbox">⚠️ <b>Abweichung:</b> ${[c.out.map((o,i)=>o.warn?`${esc(sh.rows[i].name)}: Tafel ${fmt(o.written)} / berechnet ${fmt(o.chf)}`:null).filter(Boolean).join(" · "),c.tDiff&&!c.tInfo?`Total: Tafel ${fmt(+sh.wt)} / berechnet ${fmt(c.total)}${(()=>{const ws=c.out.filter(o=>o.played&&o.written!=null&&!isNaN(o.written));const sw=ws.reduce((s,o)=>s+o.written,0);return ws.length&&ws.length===c.out.filter(o=>o.played).length&&Math.abs(sw-(+sh.wt))>0.04?` (die Beträge auf der Tafel ergeben zusammen ${fmt(sw)}, das Tafel-Total ist wohl verrechnet)`:""})()}`:""].filter(Boolean).join(" · ")}<br><span class="s">Bitte Striche prüfen. Freigeben geht trotzdem, es zählt der berechnete Betrag.</span></div>`;
   return h;}
 const normCell=v=>{v=String(v||"").trim();if(!v)return "";if(/^(ø|o|0\/|\/|d|avg)$/i.test(v))return "Ø";if(/^[-–—_]$/.test(v))return "–";const n=parseFloat(v.replace(",","."));return isNaN(n)?"":String(n);};
-// Tafel-Foto: KI liest die Kreidetafel, das Ergebnis landet direkt in den Ständen (gleiche Übersicht wie «von Hand»)
-async function resultSheet(photoId,localSrc){
-  const rows=S.members.filter(m=>m.active||m.id==="cler").map(m=>({id:m.id,name:m.name,c:[""],w:""}));
-  const sh={rounds:1,rows,wt:"",date:today(),place:"",photo:photoId||null};
-  let imgSrc=localSrc||"",aiBusy=false,aiNote="",aiOk=false;if(!imgSrc&&photoId){const meta=(photoCache.res||[]).find(p=>p.id===photoId);imgSrc=meta?meta.thumb:"";}
-  const draw=()=>{const d=sheet({title:"Tafel-Foto lesen",left:"Abbrechen",body:`
-      ${imgSrc?`<div class="rimg"><img id="rImg" src="${imgSrc}" alt="Tafel-Foto"></div><p class="gf" style="text-align:center;margin:4px 0 10px">Tippe aufs Foto zum Vergrössern</p>`:`<button class="btn" data-rphoto style="margin:0 0 10px">📷 Foto der Tafel wählen</button>`}
-      ${aiBusy?`<div class="aist busy"><span class="spin"></span><b>Lese die Tafel …</b><span class="s">Das dauert meist 5–20 Sekunden.</span></div>`:aiNote?`<div class="aist ${aiOk?"ok":"bad"}">${aiNote}</div>`:""}
-      <div class="fotoact">
-        <button class="btn p" data-take ${aiBusy?"disabled":""}>${aiOk?"✓ In die Stände übernehmen":"In die Stände übernehmen (von Hand)"}</button>
-        ${imgSrc&&!aiBusy?`<button class="btn" data-ai>${aiOk||aiNote?"↻ Nochmals lesen":"✨ Tafel automatisch lesen"}</button>`:""}
-        ${imgSrc&&!aiBusy?`<button class="btn" data-rphoto>📷 Anderes Foto</button>`:""}</div>
-      <p class="gf">In den Ständen siehst du jede Runde als Übersicht und kannst alles antippen und korrigieren. Das Foto bleibt dort unter 📷 abrufbar. Am Schluss «✓ Abend abschliessen».</p>`});
-    const bd=d.querySelector(".bd");
-    bd.querySelector("[data-take]").onclick=()=>take();
-    const ab=bd.querySelector("[data-ai]");if(ab)ab.onclick=()=>runAI();
-    const im=bd.querySelector("#rImg");if(im)im.onclick=()=>showPhotoViewer(im.src);
-    bd.querySelectorAll("[data-rphoto]").forEach(rp=>rp.onclick=()=>pickFiles(false,files=>needName(async()=>{const p=await compress(files[0]);imgSrc=p.full;aiNote="";aiOk=false;draw();runAI();if(online()){const ids=await uploadPhotos(files,"res");if(ids[0])sh.photo=ids[0];}})));
-  };
-  async function runAI(){if(aiBusy||!imgSrc)return;if(!online()){toast("Automatisch lesen geht nur online");return;}
-    aiBusy=true;aiNote="";aiOk=false;draw();
-    try{const j=await aiReadTafel(imgSrc);const n=aiApply(sh,j);aiOk=n>0;
-      const nR=sh.rounds;
-      aiNote=n?`✨ <b>${n} Spieler, ${nR} ${nR===1?"Runde":"Runden"} erkannt.</b>${sh.place?` Ort: ${esc(sh.place)}.`:""}<span class="s">Bitte nach dem Übernehmen jede Runde mit dem Foto vergleichen.${sh.gedenken&&sh.gedenken.length?" ♡ In Gedenken, nicht gezählt: "+esc(sh.gedenken.join(", "))+".":""}${j.unsicher?" Unsicher: "+esc(j.unsicher):""}</span>`:"Auf dem Foto wurden keine Spieler erkannt. Du kannst die Stände trotzdem übernehmen und von Hand eintragen.";}
-    catch(e){const s=String(e&&(e.message||e));console.warn("AI",e);
-      aiNote=/app.?check|attestation|401|403|PERMISSION|unauth/i.test(s)?"Automatisch lesen ist noch nicht fertig eingerichtet (App Check fehlt). Bitte von Hand eintragen.":/quota|429|RESOURCE_EXHAUSTED/i.test(s)?"Das Gratis-Kontingent ist gerade aufgebraucht. Später nochmals versuchen oder von Hand eintragen.":"Das Foto konnte nicht gelesen werden. Nochmals versuchen oder von Hand eintragen.";}
-    aiBusy=false;draw();}
-  function take(){
-    // Gäste bekommen eine eigene Kennung (zählen für den Ø, werden aber nicht der Kasse belastet)
-    let gi=0;const used=sh.rows.filter(r=>!r.id||r.c.some(v=>v!==""));
-    const list=(aiOk?used:sh.rows.filter(r=>r.id&&byId(r.id)?.active)).map(r=>({id:r.id||("gast_"+(++gi)),name:r.name,c:r.c.slice(0,sh.rounds).concat(Array(Math.max(0,sh.rounds-r.c.length)).fill("")),w:r.w||""}));
-    const st={rounds:sh.rounds,date:sh.date||today(),place:sh.place||"",rows:list,photo:sh.photo||null,...(sh.wt?{wt:sh.wt}:{}),...(sh.gedenken&&sh.gedenken.length?{gedenken:sh.gedenken}:{})};
-    sortRows(st);
-    const go=()=>{if(imgSrc){stPhotoMem[st.photo||"local"]=imgSrc;if(!st.photo)st.photoLocal=true;}snap();tafel().sheet=st;tafelTab="st";store.set("jaka_ttab","st");closeSheet();view="tafel";tSave();
-      toast(aiOk?"In die Stände übernommen – bitte mit dem Foto vergleichen":"Stände angelegt – Striche eintragen");};
-    const cur=tafel().sheet;
-    if(cur&&cur.rounds)ask(`Laufende Stände ersetzen?\nEs gibt schon Stände mit ${cur.rounds} ${cur.rounds===1?"Runde":"Runden"}${cur.place?" ("+cur.place+")":""}. Sie werden durch das Foto-Ergebnis ersetzt.`,"Stände ersetzen",go);else go();}
-  draw();
-  if(photoId&&online()){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",photoId));if(s.exists()){imgSrc=s.data().data;const im=$("#rImg");if(im)im.src=imgSrc;}}catch(e){}}
-  if(imgSrc&&online())runAI();
-}
+/* ============ Resultat aus einem Tafel-Foto: eigene Seite im Bereich «Bilder» ============
+   Gleiche Stände-Darstellung wie auf der Tafel (Strichliste, Runden-Übersicht, Penalty …), mit dem Foto darüber.
+   Unabhängig von den laufenden Ständen der Tafel. Entwurf wird auf dem Handy gespeichert. */
+let fotoDraft=null,fotoAI={busy:false,note:"",ok:false};
+const curSheet=()=>view==="fotores"?(fotoDraft&&fotoDraft.sh):tafel().sheet;
+function curSave(){if(view==="fotores"){fdPersist();render();}else tSave();}
+function curSetSheet(v){if(view==="fotores"){if(!v){fotoDraft.sh=newFotoSheet();fdPersist();render();}else{fotoDraft.sh=v;curSave();}}else{tafel().sheet=v;}}
+const fdKey=()=>"jaka_fd_"+((fotoDraft&&fotoDraft.photo)||"local");
+function fdPersist(){if(!fotoDraft)return;try{store.set(fdKey(),JSON.stringify({sh:fotoDraft.sh,ai:{note:fotoAI.note,ok:fotoAI.ok},at:Date.now()}));}catch(e){}}
+const newFotoSheet=()=>({rounds:1,date:today(),place:"",rows:S.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name,c:[""],w:""}))});
+async function resultSheet(photoId,localSrc){closeSheet();
+  fotoDraft={photo:photoId||null,src:localSrc||"",sh:null};fotoAI={busy:false,note:"",ok:false};
+  let saved=null;try{saved=JSON.parse(store.get(fdKey())||"null");}catch(e){}
+  if(saved&&saved.sh){fotoDraft.sh=saved.sh;fotoAI.note=saved.ai&&saved.ai.note||"";fotoAI.ok=!!(saved.ai&&saved.ai.ok);}else fotoDraft.sh=newFotoSheet();
+  if(!fotoDraft.src&&photoId){fotoDraft.src=stPhotoMem[photoId]||((photoCache.res||[]).find(p=>p.id===photoId)||{}).thumb||"";}
+  view="fotores";render();window.scrollTo(0,0);
+  if(photoId&&online()&&!stPhotoMem[photoId]){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",photoId));if(s.exists()){stPhotoMem[photoId]=fotoDraft.src=s.data().data;if(view==="fotores")render();}}catch(e){}}
+  if(fotoDraft.src&&online()&&!saved)fotoRead();}
+async function fotoRead(){const fd=fotoDraft;if(!fd||fotoAI.busy||!fd.src)return;if(!online()){toast("Automatisch lesen geht nur online");return;}
+  fotoAI={busy:true,note:"",ok:false};render();
+  try{const j=await aiReadTafel(fd.src);
+    const tmp={rounds:1,rows:S.members.filter(m=>m.active||m.id==="cler").map(m=>({id:m.id,name:m.name,c:[""],w:""})),wt:"",date:fd.sh.date||today(),place:fd.sh.place||""};
+    const n=aiApply(tmp,j);
+    if(n){let gi=0;const rows=tmp.rows.filter(r=>!r.id||r.c.some(v=>v!=="")).map(r=>({id:r.id||("gast_"+(++gi)),name:r.name,c:r.c.slice(0,tmp.rounds),w:r.w||""}));
+      fd.sh={rounds:tmp.rounds,date:tmp.date,place:tmp.place,rows,...(tmp.wt?{wt:tmp.wt}:{}),...(tmp.gedenken&&tmp.gedenken.length?{gedenken:tmp.gedenken}:{})};sortRows(fd.sh);}
+    fotoAI={busy:false,ok:n>0,note:n?`✨ <b>${n} Spieler, ${tmp.rounds} ${tmp.rounds===1?"Runde":"Runden"} erkannt.</b><span class="s">Bitte jede Runde mit dem Foto vergleichen und wo nötig antippen und korrigieren.${tmp.gedenken&&tmp.gedenken.length?" ♡ In Gedenken, nicht gezählt: "+esc(tmp.gedenken.join(", "))+".":""}${j.unsicher?" Unsicher: "+esc(j.unsicher):""}</span>`:"Auf dem Foto wurden keine Spieler erkannt. Bitte von Hand eintragen."};}
+  catch(e){const s=String(e&&(e.message||e));console.warn("AI",e);
+    fotoAI={busy:false,ok:false,note:/app.?check|attestation|401|403|PERMISSION|unauth/i.test(s)?"Automatisch lesen ist noch nicht fertig eingerichtet (App Check fehlt). Bitte von Hand eintragen.":/quota|429|RESOURCE_EXHAUSTED/i.test(s)?"Das Gratis-Kontingent ist gerade aufgebraucht. Später nochmals versuchen oder von Hand eintragen.":"Das Foto konnte nicht gelesen werden. Nochmals versuchen oder von Hand eintragen."};}
+  if(fotoDraft===fd){fdPersist();if(view==="fotores")render();}}
+function drawFotoRes(){const fd=fotoDraft;if(!fd||!fd.sh){view="photos";return V.photos();}
+  const hide=store.get("jaka_stphoto")==="0";
+  return `<div class="frtop"><button class="frback" data-tool="fotoback">‹ Bilder</button></div>
+    <h1 class="lt">Resultat aus Foto</h1>${suitRow(24)}<p class="lsub">Striche kontrollieren und den Abend abschliessen</p>
+    <div class="stph${hide?" off":""}"><div class="stphh"><span>📷 Tafel-Foto</span><span>${fd.src?`<button data-tool="fotonew">Anderes Foto</button> · `:""}<button data-tool="stphtog">${hide?"Einblenden":"Ausblenden"}</button></span></div>
+      ${hide?"":fd.src?`<img src="${fd.src}" data-tool="fotozoom" alt="Tafel-Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`:`<button class="btn p" data-tool="fotonew" style="margin:0 14px 14px;width:calc(100% - 28px)">📷 Foto der Tafel wählen</button>`}</div>
+    ${fotoAI.busy?`<div class="aist busy"><span class="spin"></span><b>Lese die Tafel …</b><span class="s">Das dauert meist 5–20 Sekunden.</span></div>`:fotoAI.note?`<div class="aist ${fotoAI.ok?"ok":"bad"}">${fotoAI.note}</div>`:""}
+    ${drawStaende(fd.sh,"foto")}`;}
+function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
+  if(!(sh.place||"").trim()){toast("Bitte Ort eingeben");return;}
+  const c=calcSheet(sh);const amounts={};c.out.forEach((o,i)=>{const row=sh.rows[i];if(o.played&&byId(row.id))amounts[row.id]=o.chf;});
+  if(!Object.keys(amounts).length){toast("Noch keine Striche");return;}
+  requirePin(()=>ask(`Abend «${sh.place.trim()}» mit ${Object.keys(amounts).length} Spielern und total ${chf(c.total)} offiziell in die Jasskasse übernehmen?`,"Übernehmen",()=>{
+    const pen={};sh.rows.forEach(r=>{if(byId(r.id)&&r.pen)pen[r.id]=r.pen;});
+    S.games.push({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:"foto",photo:fd.photo||null});
+    if(fd.photo&&online()){try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",fd.photo),{res:true}).catch(()=>{});}catch(e){}}
+    try{localStorage.removeItem(fdKey());}catch(e){}fotoDraft=null;view="rank";save();toast("Abend aus dem Foto übernommen ✓");}));}
+function fotoTool(k){const fd=fotoDraft;if(!fd)return;
+  if(k==="fotoback"){view="photos";render();return;}
+  if(k==="fotozoom"){showPhotoViewer(fd.src);return;}
+  if(k==="fotoreread"){if(!fd.src){toast("Zuerst ein Foto wählen");return;}ask("Tafel nochmals lesen?\nDeine Korrekturen werden durch das neue Ergebnis ersetzt.","Nochmals lesen",()=>fotoRead());return;}
+  if(k==="fotodiscard"){ask("Foto-Resultat verwerfen?\nDie erfassten Striche werden gelöscht. Das Foto bleibt unter «Bilder».","Verwerfen",()=>{try{localStorage.removeItem(fdKey());}catch(e){}fotoDraft=null;view="photos";render();});return;}
+  if(k==="fotonew"){pickFiles(false,files=>needName(async()=>{const p=await compress(files[0]);fd.src=p.full;fotoAI={busy:false,note:"",ok:false};render();
+      if(online()){const ids=await uploadPhotos(files,"res");if(ids[0]){try{localStorage.removeItem(fdKey());}catch(e){}fd.photo=ids[0];stPhotoMem[ids[0]]=p.full;}}fotoRead();}));return;}}
 function showPhotoViewer(src){const v=document.createElement("div");v.className="viewer";v.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>Tafel-Foto · tippen = vergrössern</span><span></span></div><div class="vimg"><img src="${src}" alt="Tafel-Foto"></div>`;
   v.querySelector("[data-x]").onclick=()=>v.remove();const box=v.querySelector(".vimg"),im=box.querySelector("img");
   // Vergrössern per Tipp (Fingerzoom ist in der App gesperrt): 1× → 2.5× an der getippten Stelle → zurück
