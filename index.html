@@ -46,7 +46,7 @@ button{font:inherit;color:inherit}
 .zs .lines path{stroke-width:3.4;opacity:.85}
 .zs .thin{stroke-width:1.6!important;opacity:.45!important}
 .zs .lbl{fill:rgba(244,241,232,.6);font:600 15px Caveat,cursive}
-.zs .rest{fill:#f4f1e8;font:700 26px Caveat,cursive}
+.zs .rest{fill:#f4f1e8;stroke:#f4f1e8;stroke-width:1.4;paint-order:stroke;font:700 52px Caveat,cursive;pointer-events:none}
 .zs .hit{fill:transparent;cursor:pointer}
 .zs .bc ellipse{fill:none;stroke:#f4f1e8;stroke-width:2.4;opacity:.9}
 .zs .bc .bl{fill:#f4f1e8;font:700 22px Caveat,cursive}
@@ -500,7 +500,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="2.9.1";let NEW_VERSION=null;
+const APP_VERSION="2.9.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1002,7 +1002,7 @@ function zSvg(t,ti){
   <g class="chalk lines"><path d="M${L} ${T} L${R} ${T} L${L} ${B} L${R} ${B}"/><path d="M8 50 H120" class="thin"/></g>
   <text x="14" y="76" class="lbl">Match</text>
   <g class="chalk">${hund}${fif}${zw}${mt.s}${kt}</g>${br}
-  ${t.rest?`<text x="${R-4}" y="${B+30}" class="rest" text-anchor="end">${t.rest}</text>`:""}
+  ${t.rest?`<text x="${R-2}" y="${Math.round((T+B)/2)+18}" class="rest" text-anchor="end">${t.rest}</text>`:""}
   <polygon class="hit" data-z="h" data-t="${ti}" points="${L},${T-40} ${R},${T-40} ${R},${T+12} ${L},${T+12}"/>
   <polygon class="hit" data-z="f" data-t="${ti}" points="${R-6},${T+14} ${R+16},${T+30} ${L+20},${B-12} ${L},${B-26}"/>
   <polygon class="hit" data-z="z" data-t="${ti}" points="${L+40},${B-40} ${R},${B-40} ${R},${B+12} ${L},${B+12}"/>
