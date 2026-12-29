@@ -535,7 +535,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.6.2";let NEW_VERSION=null;
+const APP_VERSION="3.6.3";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -554,9 +554,15 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersi
 setInterval(checkVersion,5*60*1000);setTimeout(checkVersion,1500);
 // Firestore akzeptiert kein "undefined": nur vorhandene Felder senden, Rest via JSON bereinigen
 const pack=()=>{const o={};KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k];});o.updated=new Date().toISOString();return JSON.parse(JSON.stringify(o));};
+const KASSE_CFG=["startBalance","startDate","period","rankFrom"];
 function save(){store.set(LS,JSON.stringify(S));
   if(FB){const after=pack();const entries=lastSaved?diffLog(lastSaved,after):[];
-    // Erst ganzer Datensatz; erlauben die Regeln das (noch) nicht, nur die Tafel/Stände speichern
+    // Mitglieder ohne Admin-Recht schreiben nur, was sie dürfen (Abende, Stände, Tafel, Mitglieder, Club-Einstellungen).
+    // Einzahlungen, Ausgaben und Kontostand bleiben unberührt – das sichern auch die Firebase-Regeln ab.
+    if(!IS_ADMIN&&ME){const upd={games:after.games,tafel:after.tafel??null,members:after.members};
+      Object.keys(after.config||{}).forEach(k=>{if(!KASSE_CFG.includes(k))upd["config."+k]=after.config[k];});
+      FB.fs.updateDoc(FB.ref,upd).then(()=>writeLog(entries.filter(e=>!["Einzahlung","Ausgabe","Korrektur"].includes(e.k)))).catch(()=>toast("Speichern fehlgeschlagen"));lastSaved=after;render();return;}
+    // Admins: ganzer Datensatz; erlauben die Regeln das (noch) nicht, nur die Tafel/Stände speichern
     FB.setDoc(FB.ref,after).then(()=>{writeLog(entries);}).catch(err=>{
       if(String(err&&err.code||err).includes("permission"))FB.fs.updateDoc(FB.ref,{tafel:after.tafel??null}).then(()=>writeLog(entries.filter(e=>e.k==="Stände"||e.k==="Penalty"))).catch(()=>toast("Speichern fehlgeschlagen"));
       else toast("Speichern fehlgeschlagen");});lastSaved=after;}
@@ -1027,13 +1033,13 @@ function editMember(id){
   const m=id?byId(id):{id:uid("m"),name:"",active:true,carry:0};
   const d=sheet({title:id?"Spieler":"Neuer Spieler",right:"Sichern",onRight:()=>{
     const name=$("#mN").value.trim();if(!name){toast("Name fehlt");return;}
-    const act=$("#mA").classList.contains("on");const o={id:m.id,name,active:act,carry:parseFloat($("#mC").value.replace(",","."))||0,passiveSince:act?null:(m.passiveSince||today())};
+    const act=$("#mA").classList.contains("on");const o={id:m.id,name,active:act,carry:canAdmin()?(parseFloat($("#mC").value.replace(",","."))||0):(m.carry||0),passiveSince:act?null:(m.passiveSince||today())};
     if(id)Object.assign(byId(id),o);else S.members.push(o);closeSheet();save();toast("Gesichert ✓");},body:`
     <div class="grp" style="margin-top:6px">
       <label class="row"><span class="t">Name</span><input class="in" id="mN" value="${esc(m.name)}" placeholder="Übername"></label>
       <div class="row"><span class="g t">Aktiv</span><button class="tog ${m.active?"on":""}" id="mA" aria-label="Aktiv"></button></div>
-      <label class="row"><span class="t">Übertrag CHF</span><input class="in" id="mC" inputmode="decimal" value="${m.carry||0}"></label>
-    </div><p class="gf">Übertrag aus der Vorperiode; negativ = Guthaben.</p>`});
+      <label class="row"><span class="t">Übertrag CHF</span><input class="in" id="mC" inputmode="decimal" value="${m.carry||0}" ${canAdmin()?"":"disabled"}></label>
+    </div><p class="gf">Übertrag aus der Vorperiode; negativ = Guthaben.${canAdmin()?"":" Den Übertrag ändern nur Admins (Stivo, Hatsch, Fare)."}</p>`});
   d.querySelector("#mA").onclick=e=>e.currentTarget.classList.toggle("on");
 }
 
