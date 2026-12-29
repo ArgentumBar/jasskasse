@@ -535,7 +535,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.6.1";let NEW_VERSION=null;
+const APP_VERSION="3.6.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -895,7 +895,7 @@ more(){
   <p class="gf">Kontostand ${fdate(S.config.startDate)} + Einzahlungen − Ausgaben. Bitte mit dem Kontoauszug abgleichen.</p>
   <div class="gh">Offene Beträge</div>
   <div class="grp">${owe.length?owe.map(x=>canAdmin()?`<button class="row ind" data-acct="${x.m.id}">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span>${CHEV}</button>`:`<div class="row ind">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span></div>`).join(""):`<div class="row"><span class="g t" style="color:var(--ink2)">Alle haben genug einbezahlt 👍</span></div>`}</div>
-  ${canAdmin()?"":`<p class="gf">Einzahlungen und Kontostände führen die Admins (Stivo, Hatsch).</p>`}
+  ${canAdmin()?"":`<p class="gf">Einzahlungen und Kontostände führen die Admins (Stivo, Hatsch, Fare).</p>`}
   ${ME?`<div class="gh">Mein Konto</div><div class="grp">
     <div class="row"><span class="g"><span class="t">${esc(myName()||"–")}${IS_ADMIN?' <span class="adm">Admin</span>':""}</span><span class="s">Angemeldet auf diesem Handy</span></span></div>
     ${IS_ADMIN?`<button class="row" data-act="admins"><span class="g t" style="color:var(--tint)">Mitglieder & Admins</span>${CHEV}</button>`:""}
@@ -1312,7 +1312,7 @@ function pinPad(title,cb){let v="";
   d.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==="⌫")v=v.slice(0,-1);else if(v.length<4)v+=k;show();
     if(v.length===4){const r=cb(v);if(r===false){v="";show();d.querySelector("#pm").textContent="Falscher PIN – nochmals";try{navigator.vibrate&&navigator.vibrate([30,40,30]);}catch(e){}}}});
   return d;}
-const ADMIN_TXT="Nur Admins (Stivo, Hatsch) können Stände ändern.";
+const ADMIN_TXT="Nur Admins (Stivo, Hatsch, Fare) können das ändern.";
 function requirePin(fn){if(ME)return fn(); // alle angemeldeten Mitglieder dürfen ändern (alles wird protokolliert)
   if(unlocked())return fn();
   pinPad("Club-PIN",v=>{if(phash(v)===S.config.pinHash){store.set("jaka_unlock",S.config.pinHash);closeSheet();toast("Entsperrt ✓");fn();return true;}return false;});}
@@ -1336,7 +1336,7 @@ function pinSettings(){requirePin(()=>{
 // Jedes Mitglied hat ein festes Konto: <id>@jasskasse.invalid (keine echte Adresse, es werden nie Mails verschickt)
 const ACC_DOMAIN="jasskasse.invalid";
 const accEmail=id=>`${id}@${ACC_DOMAIN}`;
-const ADMIN_IDS=["stivo","mitch"]; // Stivo, Hatsch
+const ADMIN_IDS=["stivo","mitch","fare"]; // Stivo, Hatsch, Fare
 const memberFromEmail=em=>{const id=String(em||"").split("@")[0];return S.members.find(m=>m.id===id)||null;};
 const nickOptions=cur=>{const ms=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
   return `<option value="" disabled ${cur?"":"selected"}>Mitglied wählen …</option>`+ms.map(m=>`<option value="${esc(m.name)}" ${cur===m.name?"selected":""}>${esc(m.name)}${m.active?"":" (passiv)"}</option>`).join("");};
@@ -1371,7 +1371,7 @@ function showLogin(){document.querySelector(".login")?.remove();
       try{await AUTH.fs.setDoc(AUTH.fs.doc(AUTH.db,"users",cred.user.uid),{nick:mem.name,member:mem.id,at:Date.now()},{merge:true});}catch(x){}
       store.set("jaka_user",mem.name);location.reload();
     }catch(x){go.disabled=false;const c=x.code||"";
-      err(c.includes("email-already-in-use")||c.includes("wrong-password")?"Für diesen Namen gilt ein anderes Passwort. Bitte bei Stivo oder Hatsch melden.":c.includes("too-many")?"Zu viele Versuche. Bitte kurz warten.":c.includes("network")?"Keine Internetverbindung.":c.includes("operation-not-allowed")?"Anmelden ist noch nicht freigeschaltet.":"Anmelden ging nicht ("+c.replace("auth/","")+").");}};
+      err(c.includes("email-already-in-use")||c.includes("wrong-password")?"Für diesen Namen gilt ein anderes Passwort. Bitte bei Stivo, Hatsch oder Fare melden.":c.includes("too-many")?"Zu viele Versuche. Bitte kurz warten.":c.includes("network")?"Keine Internetverbindung.":c.includes("operation-not-allowed")?"Anmelden ist noch nicht freigeschaltet.":"Anmelden ging nicht ("+c.replace("auth/","")+").");}};
   document.body.appendChild(d);}
 function logout(){if(!AUTH)return;ask("Auf diesem Gerät abmelden?","Abmelden",async()=>{await AUTH.au.signOut(AUTH.auth);store.set("jaka_user","");location.reload();});}
 function changeNick(){const cur=myName();

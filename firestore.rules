@@ -4,7 +4,7 @@ service cloud.firestore {
     // Angemeldet = Konto mit E-Mail (kein anonymer Zugang mehr)
     function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
     // Admins: Stivo und Hatsch fest (Konto <id>@jasskasse.invalid), weitere per users/{uid}.admin
-    function isAdmin() { return signedIn() && (request.auth.token.email in ['stivo@jasskasse.invalid', 'mitch@jasskasse.invalid']
+    function isAdmin() { return signedIn() && (request.auth.token.email in ['stivo@jasskasse.invalid', 'mitch@jasskasse.invalid', 'fare@jasskasse.invalid']
       || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('admin', false) == true); }
 
     // Kasse, Abende, Stände: alle angemeldeten Mitglieder dürfen ändern (jede Änderung steht im changelog)
