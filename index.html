@@ -300,6 +300,7 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .asgc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.asgc button{border:0;border-radius:16px;padding:8px 12px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:600}
 .asgc button.on{background:var(--tint);color:#fff}.asgc button.g{color:var(--ink2)}
 .stview{margin-bottom:6px}.stview .tcell,.stview .pname{pointer-events:none}
+.adk{margin-bottom:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.adk .kpi:not(.main) b{font-size:17px}.admgrp .t{font-weight:600}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -534,7 +535,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.5";let NEW_VERSION=null;
+const APP_VERSION="3.6";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -628,9 +629,12 @@ function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());con
 
 /* Statistik für einen Zeitraum (Jahr oder alle) */
 let yearSel="all";
-function years(){return [...new Set(S.games.map(g=>g.date.slice(0,4)))].sort().reverse();}
+function years(){return [...new Set(S.games.filter(g=>g.date>=rankFrom()).map(g=>g.date.slice(0,4)))].sort().reverse();}
+// Ab wann die offizielle Rangliste zählt (Admin-Einstellung). Die Kasse rechnet immer mit allen Abenden.
+const rankFrom=()=>(S.config&&S.config.rankFrom)||"2022-08-01";
+const smon=d=>{const[y,m]=d.split("-");return ["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sept.","Okt.","Nov.","Dez."][+m-1]+" "+y;};
 function stats(y=yearSel){
-  const gs=S.games.filter(g=>y==="all"||g.date.startsWith(y));
+  const gs=S.games.filter(g=>g.date>=rankFrom()&&(y==="all"||g.date.startsWith(y)));
   const res={};S.members.forEach(m=>res[m.id]={m,lost:0,n:0,max:0,min:null,wins:0,laterns:0});
   gs.forEach(g=>{const p=played(g);if(!p.length)return;
     const mx=Math.max(...p.map(x=>x[1])),mn=Math.min(...p.map(x=>x[1]));
@@ -641,6 +645,48 @@ function stats(y=yearSel){
   let topNight=null,topNightAct=null;gs.forEach(g=>{played(g).forEach(([id,a])=>{if(!topNight||a>topNight.a)topNight={id,a,g};if(byId(id)?.active&&(!topNightAct||a>topNightAct.a))topNightAct={id,a,g};});});
   return {gs,rows,total,topNight,topNightAct,avgNight:gs.length?total/gs.length:0};
 }
+const canAdmin=()=>IS_ADMIN||!ME; // ohne Anmeldung (Testversion) ist alles offen
+function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
+  const b=balances();const ms=[...S.members].sort((x,y)=>(y.active-x.active)||x.name.localeCompare(y.name));
+  const lastPay=id=>{const p=S.payments.filter(x=>x.member===id).sort((a,b)=>b.date.localeCompare(a.date))[0];return p?`zuletzt ${chf2(p.amount)} am ${fdate(p.date)}`:"noch keine Einzahlung";};
+  return `<div class="frtop"><button class="frback" data-act="adminback">‹ Mehr</button></div>
+  <h1 class="lt">Admin-Bereich</h1><p class="lsub">Kasse und Konten der Mitglieder führen</p>
+  <div class="kpis adk"><div class="kpi main"><b class="num">${chf2(b.kasse)}</b><span>Kassenstand</span></div>
+    <div class="kpi"><b class="num" style="color:${b.offen>0?"var(--red)":"var(--green)"}">${chf2(Math.abs(b.offen))}</b><span>${b.offen>0?"noch offen":"Guthaben"}</span></div>
+    <div class="kpi"><b class="num">${chf2(b.free)}</b><span>frei verfügbar</span></div></div>
+  <div class="gh">Kontostände der Mitglieder</div>
+  <div class="grp">${ms.map(m=>{const x=b.r[m.id];const s=x.saldo;return `<button class="row ind" data-acct="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${lastPay(m.id)}</span></span>
+    <span class="v num" style="color:${s>0.004?"var(--red)":s<-0.004?"var(--green)":"var(--ink2)"}">${s>0.004?chf2(s):s<-0.004?"+"+chf2(-s):"✓ 0"}</span>${CHEV}</button>`;}).join("")}</div>
+  <p class="gf">Rot = muss noch einzahlen · grün = Guthaben. Antippen für Übertrag und Einzahlungen.</p>
+  <div class="tools" style="margin:2px 0 4px"><button data-act="newpay">＋ Einzahlung erfassen</button><button data-act="newexp">＋ Ausgabe erfassen</button></div>
+  <div class="gh">Kasse</div>
+  <div class="grp">
+    <button class="row" data-act="payments"><span class="g t">Einzahlungen</span><span class="v v2">${S.payments.length} · ${chf2(b.paid)}</span>${CHEV}</button>
+    <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length} · ${chf2(b.exp)}</span>${CHEV}</button>
+    <button class="row" data-act="cfg"><span class="g"><span class="t">Kontostand &amp; Periode</span><span class="s">${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
+  <div class="gh">Rangliste</div>
+  <div class="grp setg"><div class="setl"><span class="t">Offizielle Rangliste zählt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Rangliste zählt ab"></label>
+    <span class="s setsub">Ältere Abende bleiben gespeichert und zählen weiter für die Kasse, aber nicht für Rangliste, Podest und Statistik.</span></div></div>
+  <p class="gf">${S.games.filter(g=>g.date>=rankFrom()).length} von ${S.games.length} Abenden zählen für die Rangliste.</p>
+  ${IS_ADMIN?`<div class="gh">Zugang</div><div class="grp"><button class="row" data-act="admins"><span class="g t">Mitglieder &amp; Admins</span>${CHEV}</button></div>`:""}`;}
+// Konto eines Mitglieds: Übertrag, verloren, einbezahlt, Einzahlungen
+function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id];
+  const ps=S.payments.filter(p=>p.member===id).sort((a,b)=>b.date.localeCompare(a.date));
+  const d=sheet({title:m.name,left:"Schliessen",right:"Sichern",onRight:()=>{const v=parseFloat(String(d.querySelector("#acC").value).replace(",","."));
+      const nv=isNaN(v)?0:r2(v);if(nv!==(m.carry||0)){byId(id).carry=nv;save();toast("Übertrag gesichert ✓");}closeSheet();},body:`
+    <div class="kpis adk"><div class="kpi main"><b class="num" style="color:${x.saldo>0.004?"var(--red)":"var(--green)"}">${chf2(Math.abs(x.saldo))}</b><span>${x.saldo>0.004?"muss noch einzahlen":"Guthaben"}</span></div></div>
+    <div class="grp">
+      <label class="row"><span class="g"><span class="t">Übertrag CHF</span><span class="s">aus der Vorperiode, negativ = Guthaben</span></span><input class="in" id="acC" inputmode="decimal" value="${m.carry||0}" style="max-width:110px"></label>
+      <div class="row"><span class="g t">+ verloren</span><span class="v num">${chf2(x.lost)}</span></div>
+      <div class="row"><span class="g t">− einbezahlt</span><span class="v num">${chf2(x.paid)}</span></div>
+      <div class="row"><span class="g t"><b>= Saldo</b></span><span class="v num"><b>${chf2(x.saldo)}</b></span></div></div>
+    <div class="gh">Einzahlungen</div>
+    <div class="grp">${ps.length?ps.map(p=>`<button class="row" data-ep="${p.id}"><span class="g t">${fdate(p.date)}</span><span class="v num">${chf2(p.amount)}</span>${CHEV}</button>`).join(""):'<div class="row"><span class="g t" style="color:var(--ink2)">Noch keine Einzahlungen</span></div>'}</div>
+    <button class="btn p" id="acPay">＋ Einzahlung erfassen</button>
+    ${x.saldo>0.004?`<button class="btn" id="acAll">Offenen Betrag ${chf2(x.saldo)} als bezahlt erfassen</button>`:""}`});
+  d.querySelectorAll("[data-ep]").forEach(b=>b.onclick=()=>editPayment(null,b.dataset.ep));
+  d.querySelector("#acPay").onclick=()=>editPayment(id);
+  const all=d.querySelector("#acAll");if(all)all.onclick=()=>ask(`${m.name}: ${chf2(x.saldo)} als Einzahlung von heute erfassen?`,"Erfassen",()=>{S.payments.push({id:uid("p"),member:id,date:today(),amount:r2(x.saldo)});save();toast("Einzahlung erfasst ✓");memberAccount(id);});}
 function balances(){
   const r={};S.members.forEach(m=>r[m.id]={m,lost:0,paid:0});
   S.games.forEach(g=>played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;}));
@@ -699,7 +745,7 @@ function settingsSheet(){
   d.querySelector("[data-pw]").onclick=e=>{const on=!PREF.wake;store.set("jaka_wake",on?"1":"0");e.currentTarget.classList.toggle("on",on);updWake();};
   d.querySelector("[data-pt]").onclick=e=>{tisch=!tisch;store.set("jaka_tisch",tisch?"1":"");e.currentTarget.classList.toggle("on",tisch);render();};}
 let view=["rank","games","tafel","chat"].includes(PREF.start)?PREF.start:"rank";
-const TITLES={fotores:"Resultat aus Foto",rank:"Rangliste",games:"Jassabende",players:"Spieler",tafel:"Jasstafel",more:"Mehr",photos:"Bilder",chat:"Alpäbuebe Chat"};
+const TITLES={admin:"Admin-Bereich",fotores:"Resultat aus Foto",rank:"Rangliste",games:"Jassabende",players:"Spieler",tafel:"Jasstafel",more:"Mehr",photos:"Bilder",chat:"Alpäbuebe Chat"};
 // Berg-Ritual: sobald ein Team als erstes den Berg erreicht -> "Achtung, es wird geraucht!"
 let prevBerg;
 // Club-Einstellungen (für alle gleich, werden synchronisiert)
@@ -728,7 +774,7 @@ function render(){
 }
 function yearSeg(){
   const ys=years();if(yearSel!=="all"&&!ys.includes(yearSel))yearSel="all";
-  return `<div class="seg">${[["all","Seit 2022"],...ys.map(y=>[y,y])].map(([k,l])=>`<button data-year="${k}" class="${yearSel===k?"on":""}">${l}</button>`).join("")}</div>`;
+  return `<div class="seg">${[["all","Seit "+rankFrom().slice(0,4)],...ys.map(y=>[y,y])].map(([k,l])=>`<button data-year="${k}" class="${yearSel===k?"on":""}">${l}</button>`).join("")}</div>`;
 }
 
 /* ============ Schweizer Jassfarben (Rosen, Eichel, Schellen, Schilten) ============ */
@@ -752,6 +798,7 @@ function decorate(){const v=$("#view");const off=[...view].reduce((a,c)=>a+c.cha
   if(["rank","games","more","players"].includes(view))v.insertAdjacentHTML("beforeend",clubFoot());}
 const V={
 tafel(){return drawTafel();},
+admin(){return drawAdmin();},
 fotores(){return drawFotoRes();},
 photos(){return drawPhotos();},
 chat(){return drawChat();},
@@ -783,7 +830,7 @@ rank(){
   ${passive.length?`<div class="gh">Passivmitglieder · nicht in der Wertung</div><div class="grp">${passive.map(r=>`<button class="row ind" data-player="${r.m.id}">${avatar(r.m.id).replace('class="av"','class="av" style="opacity:.45;background:'+color(r.m.id)+'"')}<span class="g"><span class="t" style="color:var(--ink2)">${esc(r.m.name)}</span>${r.m.passiveSince?`<span class="s">passiv seit ${fmon(r.m.passiveSince)}</span>`:""}</span><span class="v num v2">${chf(r.lost)}</span></button>`).join("")}</div>`:""}
   <div class="gh">Total verjasst</div>
   <div class="hero">
-    <div class="l">Total in die Kasse verjasst · ${yearSel==="all"?"seit Aug. 2022":yearSel}</div>
+    <div class="l">Total in die Kasse verjasst · ${yearSel==="all"?"seit "+smon(rankFrom()):yearSel}</div>
     <div class="big num">${chf(st.total)}</div>
     <div class="chips3">
       <div><b class="num">${st.gs.length}</b><span>Abende</span></div>
@@ -822,7 +869,8 @@ more(){
   const b=balances();const live=!!FB;
   const owe=Object.values(b.r).filter(x=>x.saldo>0.004);
   return `<h1 class="lt">Mehr</h1><p class="lsub">Kasse, Einzahlungen und Einstellungen</p>
-  <div class="grp" style="margin-top:6px"><button class="row" data-act="players"><span class="g t">Spieler</span><span class="v v2">${S.members.length}</span>${CHEV}</button></div>
+  ${canAdmin()?`<div class="grp admgrp" style="margin-top:6px"><button class="row" data-act="admin"><span class="g"><span class="t">🔐 Admin-Bereich</span><span class="s">Kontostände, Einzahlungen, Ausgaben, Rangliste ab</span></span>${CHEV}</button></div>`:""}
+  <div class="grp" style="margin-top:${canAdmin()?12:6}px"><button class="row" data-act="players"><span class="g t">Spieler</span><span class="v v2">${S.members.length}</span>${CHEV}</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
     <div class="row"><span class="g t">Kassenstand</span><span class="v num">${chf2(b.kasse)}</span></div>
@@ -831,11 +879,8 @@ more(){
   </div>
   <p class="gf">Kontostand ${fdate(S.config.startDate)} + Einzahlungen − Ausgaben. Bitte mit dem Kontoauszug abgleichen.</p>
   <div class="gh">Offene Beträge</div>
-  <div class="grp">${owe.length?owe.map(x=>`<button class="row ind" data-pay="${x.m.id}">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span>${CHEV}</button>`).join(""):`<div class="row"><span class="g t" style="color:var(--ink2)">Alle haben genug einbezahlt 👍</span></div>`}</div>
-  <div class="grp" style="margin-top:12px">
-    <button class="row" data-act="payments"><span class="g t">Einzahlungen</span><span class="v v2">${S.payments.length}</span>${CHEV}</button>
-    <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length}</span>${CHEV}</button>
-  </div>
+  <div class="grp">${owe.length?owe.map(x=>canAdmin()?`<button class="row ind" data-acct="${x.m.id}">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span>${CHEV}</button>`:`<div class="row ind">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span></div>`).join(""):`<div class="row"><span class="g t" style="color:var(--ink2)">Alle haben genug einbezahlt 👍</span></div>`}</div>
+  ${canAdmin()?"":`<p class="gf">Einzahlungen und Kontostände führen die Admins (Stivo, Hatsch).</p>`}
   ${ME?`<div class="gh">Mein Konto</div><div class="grp">
     <div class="row"><span class="g"><span class="t">${esc(myName()||"–")}${IS_ADMIN?' <span class="adm">Admin</span>':""}</span><span class="s">Angemeldet auf diesem Handy</span></span></div>
     ${IS_ADMIN?`<button class="row" data-act="admins"><span class="g t" style="color:var(--tint)">Mitglieder & Admins</span>${CHEV}</button>`:""}
@@ -845,7 +890,6 @@ more(){
   <div class="gh">Einstellungen</div>
   <div class="grp">
     <button class="row" data-act="settings"><span class="g"><span class="t">⚙️ Einstellungen</span><span class="s">Design, Schrift, Startseite · Club: Ziel, Strichpreis, Reihenfolge</span></span>${CHEV}</button>
-    <button class="row" data-act="cfg"><span class="g t">Kontostand &amp; Periode</span>${CHEV}</button>
     <button class="row" data-act="icloud"><span class="g t">iCloud-Alben</span><span class="v v2">${Object.values((S.config.icloud)||{}).filter(Boolean).length}/2</span>${CHEV}</button>
     <button class="row" data-act="pin"><span class="g t">Club-PIN</span><span class="v v2">${S.config.pinHash?"Aktiv":"Aus"}</span>${CHEV}</button>
     <button class="row" data-act="sync"><span class="g t">Online-Sync</span><span class="v v2">${live?"Live":"Aus"}</span>${CHEV}</button>
@@ -950,7 +994,7 @@ function openPlayer(id){
     <div style="text-align:center;margin:4px 0 18px">${avatar(id).replace('class="av"','class="av" style="width:72px;height:72px;font-size:30px;margin:0 auto 10px;background:'+color(id)+'"')}
       <h1 class="lt" style="margin:0">${esc(m.name)}</h1><p class="lsub" style="margin:2px 0 0">${m.active?"Aktives Mitglied":"Passivmitglied"+(m.passiveSince?" seit "+fmon(m.passiveSince):"")+" · nicht in der Wertung"}</p></div>
     <div class="kpis">
-      <div class="kpi main"><b class="num">${chf(all.lost)}</b><span>verloren seit Aug. 2022</span></div>
+      <div class="kpi main"><b class="num">${chf(all.lost)}</b><span>verloren seit ${smon(rankFrom())}</span></div>
       <div class="kpi"><b class="num">${all.n}</b><span>Abende</span></div>
       <div class="kpi"><b class="num">${fmt1(all.avg)}</b><span>Ø pro Abend</span></div>
       <div class="kpi"><b class="num">${all.laterns}×</b><span>🏮 Laterne</span></div>
@@ -961,7 +1005,7 @@ function openPlayer(id){
     <div class="gh">Abende</div><div class="grp">${[...gs].reverse().map(g=>`<div class="row"><span class="g"><span class="t">${esc(g.place)}</span><span class="s">${fdate(g.date)}</span></span><span class="v num">${chf(g.amounts[id])}</span></div>`).join("")||'<div class="row"><span class="g s">Noch keine Abende</span></div>'}</div>
     <div class="gh">Kasse</div><div class="grp">
       <div class="row"><span class="g t">${bal.saldo>0?"Muss noch einzahlen":"Guthaben"}</span><span class="v num" style="color:${bal.saldo>0?"var(--red)":"var(--green)"}">${chf2(Math.abs(bal.saldo))}</span></div>
-      <button class="row" data-pay="${id}"><span class="g t" style="color:var(--tint)">Einzahlung erfassen</span></button></div>
+      ${canAdmin()?`<button class="row" data-pay="${id}"><span class="g t" style="color:var(--tint)">Einzahlung erfassen</span></button>`:""}</div>
     <p class="gf">Übertrag ${chf2(m.carry||0)} + verloren ${chf2(bal.lost)} − einbezahlt ${chf2(bal.paid)}</p>`});
 }
 function editMember(id){
@@ -1517,7 +1561,7 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
     <details class="sthelp"><summary>So wird gerechnet</summary>
       <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`}`;}
-document.addEventListener("change",e=>{const x=e.target;if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
+document.addEventListener("change",e=>{const x=e.target;if(x.id==="rankFrom"&&x.value){S.config.rankFrom=x.value;save();toast("Rangliste zählt ab "+fdate(x.value));return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
 function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
@@ -1610,7 +1654,7 @@ function diffLog(a,b){const L=[];
   L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.text} ${cf(e.amount)} am ${fdate(e.date)}`,(x,y)=>{const c=[];if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");if((x.carry||0)!==(y.carry||0))c.push(`Übertrag ${cf(x.carry)} → ${cf(y.carry)}`);return c;}));
   const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
-      const lbl={target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
+      const lbl={rankFrom:`Rangliste zählt ab ${fdate(v||"2022-08-01")}`,startBalance:`Kontostand → ${cf(+v||0)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
       L.push({k:"Einstellung",t:lbl||`Einstellung «${k}» geändert`});}});
   if(a.tafel&&b.tafel&&(a.tafel.strichPreis||2)!==(b.tafel.strichPreis||2))L.push({k:"Einstellung",t:`Strichpreis CHF ${fmt(a.tafel.strichPreis||2)} → CHF ${fmt(b.tafel.strichPreis||2)}`});
   // Stände (laufender Abend auf der Tafel): Spalten, Felder, Penaltys, Ort/Datum. Punkte auf der Z-Tafel werden nicht protokolliert.
@@ -1863,13 +1907,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-pcat],[dat
  ci.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!/iphone|android/i.test(navigator.userAgent)){e.preventDefault();sendChat();}});
  document.getElementById("chatSend").onclick=sendChat;}
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-year],[data-player],[data-game],[data-pay],[data-act]");if(!t)return;
+  const t=e.target.closest("[data-year],[data-player],[data-game],[data-pay],[data-acct],[data-act]");if(!t)return;
   if(t.dataset.year){yearSel=t.dataset.year;render();}
   else if(t.dataset.player)openPlayer(t.dataset.player);
   else if(t.dataset.game)openGame(t.dataset.game);
-  else if(t.dataset.pay)editPayment(t.dataset.pay);
+  else if(t.dataset.pay){if(canAdmin())editPayment(t.dataset.pay);}
+  else if(t.dataset.acct){if(canAdmin())memberAccount(t.dataset.acct);}
   else{const a=t.dataset.act;
-    if(a==="newMember")editMember();else if(a==="players"){view="players";scrollTo(0,0);render();}else if(a==="payments")listPayments();else if(a==="expenses")listExpenses();
+    if(a==="admin"){if(canAdmin()){view="admin";scrollTo(0,0);render();}}else if(a==="adminback"){view="more";render();}else if(a==="newpay")editPayment();else if(a==="newexp")editExpense();else if(a==="newMember")editMember();else if(a==="players"){view="players";scrollTo(0,0);render();}else if(a==="payments")listPayments();else if(a==="expenses")listExpenses();
     else if(a==="settings")settingsSheet();else if(a==="cfg")editCfg();else if(a==="pin")pinSettings();else if(a==="nick")changeNick();else if(a==="logout")logout();else if(a==="admins")adminList();else if(a==="log")openLog();else if(a==="icloud")icloudSettings();else if(a==="sync")editSync();else if(a==="csv")exportCsv();
     else if(a==="json")download("jasskasse_backup_"+today()+".json",JSON.stringify(pack(),null,2),"application/json");}
 });
