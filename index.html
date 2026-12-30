@@ -594,11 +594,16 @@ function migrate(){let ch=false;
   return ch;}
 // mig4: die 8 Einzahlungen vom 1.8.2026 waren Beiträge fürs JaKa Weekend, keine Spielschulden
 const MIG4=["pmy8xstlydzf","pmy8xu7cq43f","pmy8xudu36im","pmy8xumze95k","pmy8xus2cg35","pmy8xv31b3kq","pmy8xv898axq","pmy8xvdt8cej"];
-function migrateAdmin(){if(!IS_ADMIN||S.config.mig4)return false;S.payments.forEach(p=>{if(MIG4.includes(p.id)&&!p.kind)p.kind="beitrag";});S.config.mig4=true;return true;}
+function migrateAdmin(){if(!IS_ADMIN)return false;let ch=false;
+  if(!S.config.mig4){S.payments.forEach(p=>{if(MIG4.includes(p.id)&&!p.kind)p.kind="beitrag";});S.config.mig4=true;ch=true;}
+  // mig5: fehlender Schnitt für abwesende aktive Mitglieder in der aktuellen Periode nachtragen
+  if(!S.config.mig5){let n=0;S.games.forEach(g=>{if(g.arch||g.sonder||g.date<rankFrom())return;if(S.members.some(m=>activeOn(m,g.date)&&g.amounts[m.id]==null)){avgFill(g);n++;}});
+    S.config.mig5=true;ch=true;if(n)setTimeout(()=>toast(`Schnitt bei ${n} Abend${n>1?"en":""} nachgetragen ✓`),1500);}
+  return ch;}
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.2";let NEW_VERSION=null;
+const APP_VERSION="4.3";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -708,7 +713,7 @@ function stats(y=yearSel){
   const gs=y==="custom"?S.games.filter(g=>g.date>=customFrom()&&!g.sonder) // eigener Zeitraum: inkl. Archiv
     :S.games.filter(g=>g.date>=rankFrom()&&!g.sonder&&(!g.arch||rankFrom()<"2022-07-28")&&(y==="all"||g.date.startsWith(y)));
   const res={};S.members.forEach(m=>res[m.id]={m,lost:0,n:0,max:0,min:null,wins:0,laterns:0});
-  gs.forEach(g=>{const p=played(g);if(!p.length)return;
+  gs.forEach(g=>{played(g).forEach(([id,a])=>{if(isAvg(g,id)&&res[id]){res[id].lost+=a;res[id].n++;}});const p=played(g).filter(([id])=>!isAvg(g,id));if(!p.length)return;
     const mx=Math.max(...p.map(x=>x[1])),mn=Math.min(...p.map(x=>x[1]));
     p.forEach(([id,a])=>{const x=res[id];if(!x)return;x.lost+=a;x.n++;x.max=Math.max(x.max,a);x.min=x.min==null?a:Math.min(x.min,a);
       if(a===mx&&mx>mn)x.laterns++;if(a===mn&&mx>mn)x.wins++;});});
@@ -783,6 +788,14 @@ const playersLbl=b=>b.offen>0.004?"Offene Beträge der Spieler":"Guthaben der Sp
 const playersAmt=b=>Math.abs(b.offen);
 // Wer trägt eine Ausgabe? Gespeicherte Auswahl, sonst alle, die am Datum aktiv waren (ohne Passive und Ehemalige)
 const activeOn=(m,d)=>!m.ex&&(m.active||(m.passiveSince&&m.passiveSince>d));
+// Wer als aktives Mitglied an einem Abend nicht dabei war, zahlt den Schnitt (Ø) der Anwesenden, auf 5 Rappen.
+// Die Ø-Zahler stehen in g.avg und zählen weder für den Schnitt noch für Podest und Laterne.
+function avgFill(g){if(!g||g.arch||g.sonder)return g;(g.avg||[]).forEach(id=>{delete g.amounts[id];});delete g.avg;
+  const pl=Object.entries(g.amounts).filter(([,a])=>a!=null);if(!pl.length)return g;
+  const av=Math.round(pl.reduce((s,[,a])=>s+a,0)/pl.length*20)/20;
+  const ids=S.members.filter(m=>activeOn(m,g.date)&&g.amounts[m.id]==null).map(m=>m.id);
+  ids.forEach(id=>{g.amounts[id]=av;});if(ids.length)g.avg=ids;return g;}
+const isAvg=(g,id)=>!!(g.avg&&g.avg.includes(id));
 const expShare=e=>{const ids=(e.split||S.members.filter(m=>activeOn(m,e.date)).map(m=>m.id)).filter(id=>byId(id));return ids;};
 function balances(){
   const r={};S.members.forEach(m=>r[m.id]={m,lost:0,paid:0,exp:0,exps:[]});
@@ -1097,8 +1110,10 @@ function noteSheet(id){const g=S.games.find(x=>x.id===id);if(!g)return;
 function editGame(id){
   const g=id?S.games.find(x=>x.id===id):null;
   draft=g?structuredClone(g):{id:uid("g"),date:today(),place:"",amounts:Object.fromEntries(S.members.filter(m=>m.active).map(m=>[m.id,0]))};
+  if(draft.avg){draft.avg.forEach(id=>delete draft.amounts[id]);delete draft.avg;}
   draft.isNew=!g;drawDraft();
 }
+const draftAvg=()=>{const pl=Object.values(draft.amounts).filter(a=>a!=null);return pl.length?Math.round(pl.reduce((s,a)=>s+(+a||0),0)/pl.length*20)/20:0;};
 function drawDraft(keepScroll){
   const sc=keepScroll?$("#sheet .bd")?.scrollTop:0;
   const places=[...new Set(sortedGames().map(g=>g.place))].slice(0,8);
@@ -1112,8 +1127,9 @@ function drawDraft(keepScroll){
     <div class="grp">${S.members.filter(m=>!m.ex||draft.amounts[m.id]!=null).map(m=>{const on=draft.amounts[m.id]!=null;return `
       <div class="row ind">${avatar(m.id)}<span class="g t" style="${on?"":"color:var(--ink3)"}">${esc(m.name)}</span>
       ${on?`<span class="stp"><button data-bump="${m.id}" data-d="-1" aria-label="weniger">−</button><input inputmode="decimal" data-amt="${m.id}" value="${draft.amounts[m.id]}"><button data-bump="${m.id}" data-d="1" aria-label="mehr">+</button></span>`:""}
+      ${!on&&activeOn(m,draft.date)?`<span class="v num davg" style="color:var(--ink2)">Ø ${chf2(draftAvg())}</span>`:""}
       <button class="tog ${on?"on":""}" data-tog="${m.id}" aria-label="${esc(m.name)} war dabei"></button></div>`;}).join("")}</div>
-    <p class="gf">Schalter = war dabei. Wer nicht dabei war, zählt nicht für den Durchschnitt.</p>
+    <p class="gf">Schalter = war dabei. <b>Aktive Mitglieder, die nicht dabei waren, zahlen den Schnitt (Ø)</b> der Anwesenden. Passive zahlen nichts.</p>
     <div class="total"><span style="color:var(--ink2)">Total in die Kasse</span><b class="num" id="dSum">${chf(gTotal(draft))}</b></div>
     ${draft.isNew?"":`<button class="btn d" id="dDel">Abend löschen</button>`}`});
   const bd=d.querySelector(".bd");if(sc)bd.scrollTop=sc;
@@ -1124,12 +1140,12 @@ function drawDraft(keepScroll){
   bd.querySelectorAll("[data-bump]").forEach(b=>b.onclick=()=>{const id=b.dataset.bump;draft.amounts[id]=Math.max(0,r2((draft.amounts[id]||0)+ +b.dataset.d));bd.querySelector(`[data-amt="${id}"]`).value=draft.amounts[id];upd();});
   bd.querySelectorAll("[data-amt]").forEach(i=>{i.onfocus=()=>i.select();i.oninput=()=>{draft.amounts[i.dataset.amt]=Math.max(0,parseFloat(i.value.replace(",","."))||0);upd();};});
   const del=d.querySelector("#dDel");if(del)del.onclick=()=>ask("Diesen Jassabend löschen?","Abend löschen",()=>{S.games=S.games.filter(g=>g.id!==draft.id);closeSheet();save();toast("Gelöscht");});
-  function upd(){d.querySelector("#dSum").textContent=chf(gTotal(draft));}
+  function upd(){d.querySelector("#dSum").textContent=chf(gTotal(draft));d.querySelectorAll(".davg").forEach(x=>x.textContent="Ø "+chf2(draftAvg()));}
 }
 function saveGame(){
   if(!draft.place.trim()){toast("Bitte Ort eingeben");return;}
   if(!Object.keys(draft.amounts).length){toast("Mindestens ein Spieler");return;}
-  const old=S.games.find(x=>x.id===draft.id)||{};const g={...old,id:draft.id,date:draft.date,place:draft.place.trim(),amounts:draft.amounts};
+  const old=S.games.find(x=>x.id===draft.id)||{};const g={...old,id:draft.id,date:draft.date,place:draft.place.trim(),amounts:{...draft.amounts}};delete g.avg;avgFill(g);
   if(draft.note!=null){const n=String(draft.note).trim();if(n)g.note=n;else delete g.note;}
   const i=S.games.findIndex(x=>x.id===g.id);if(i>=0)S.games[i]=g;else S.games.push(g);
   if(draft.fromTafel){resetTafel();view="rank";}
@@ -1137,7 +1153,7 @@ function saveGame(){
 }
 function openGame(id){if(histCache===null&&!online())watchHist();
   // Beste (am wenigsten verloren) zuoberst. Gleiche Beträge = gleicher Rang.
-  const g=S.games.find(x=>x.id===id);const p=played(g).sort((a,b)=>a[1]-b[1]||nm(a[0]).localeCompare(nm(b[0])));const max=Math.max(...p.map(x=>x[1]),1);
+  const g=S.games.find(x=>x.id===id);const avgP=played(g).filter(([pid])=>isAvg(g,pid));const p=played(g).filter(([pid])=>!isAvg(g,pid)).sort((a,b)=>a[1]-b[1]||nm(a[0]).localeCompare(nm(b[0])));const max=Math.max(...p.map(x=>x[1]),1);
   const allSame=!!g.sonder||p.length<2||p[0][1]===p[p.length-1][1]; // Sonderbuchungen (Busse, Eintritt …) ohne Podest
   const worst=p.length?p[p.length-1][1]:0;
   const rank=a=>1+p.filter(x=>x[1]<a).length;
@@ -1146,9 +1162,10 @@ function openGame(id){if(histCache===null&&!online())watchHist();
   // die letzten vier Ränge (ohne Podestplätze) bekommen die Holz-Figur
   const holzIdx=i=>!allSame&&rank(p[i][1])>=p.length-3&&!metal(p[i][1]); // Gleichstand = gleiches Schicksal
   const d=sheet({title:fdate(g.date),left:"Schliessen",right:"Bearbeiten",onRight:()=>editGame(id),body:`
-    <h1 class="lt" style="margin-top:4px">${esc(g.place)}</h1><p class="lsub">${p.length} Spieler · total ${chf(gTotal(g))}</p>
+    <h1 class="lt" style="margin-top:4px">${esc(g.place)}</h1><p class="lsub">${p.length} Spieler${avgP.length?` · ${avgP.length} zahlen Ø`:""} · total ${chf(gTotal(g))}</p>
     ${g.sonder?`<p class="gf" style="margin:-6px 4px 10px">Sonderbuchung (Busse, Penalty, Eintritt oder Pauschale) – kein Jassabend.</p>`:allSame?`<p class="gf" style="margin:-6px 4px 10px">Alle haben gleich viel bezahlt, heute gibt es keine Könige.</p>`:""}
     <div class="grp">${p.map(([pid,a],i)=>{const mt=metal(a),hz=holzIdx(i);return `<div class="row ind${hz?" holzrow":""}">${mt?`<span class="kmini ${mt}"><img src="data:image/webp;base64,${KING[mt]}" alt="König in ${ML[mt]}"><span class="pav">${avatar(pid)}</span></span>`:hz?holzAv(pid):avatar(pid)}<span class="g"><span class="t">${rank(a)}. ${esc(nm(pid))}${g.pen&&g.pen[pid]?`<sup class="pen">+${fmt(g.pen[pid])}</sup>`:""}${!allSame&&a===worst?" 🏮":""}</span>${hz?'<span class="holz">Holzklasse</span>':""}<span class="meter"><i style="width:${a/max*100}%"></i></span></span><span class="v num">${chf(a)}</span></div>`;}).join("")}</div>
+    ${avgP.length?`<div class="gh">Nicht dabei · zahlen den Schnitt</div><div class="grp">${avgP.map(([pid,a])=>`<div class="row ind">${avatar(pid)}<span class="g"><span class="t">${esc(nm(pid))}</span><span class="s">Ø der Anwesenden</span></span><span class="v num">${chf2(a)}</span></div>`).join("")}</div>`:""}
     <div class="gh">📝 Notizen</div>
     <div class="grp gnote">${g.note?`<div class="row"><span class="t" style="white-space:pre-line">${esc(g.note)}</span></div>`:""}${g.pen&&g.arch?`<div class="row"><span class="g"><span class="t">Penalty / Busse</span><span class="s">${Object.entries(g.pen).map(([k,v])=>esc(nm(k))+" "+chf(v)).join(" · ")} (im Betrag enthalten)</span></span></div>`:""}
       ${g.pnote&&g.pnote.length?`<div class="row"><span class="g"><span class="t">Abschluss der Periode «${esc(g.arch||"")}»</span><span class="s" style="white-space:pre-line">${g.pnote.map(esc).join("\n")}</span></span></div>`:""}
@@ -1851,7 +1868,7 @@ function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch k
   if(!Object.keys(amounts).length){toast("Noch keine Striche");return;}
   requirePin(()=>ask(`Abend «${sh.place.trim()}» mit ${Object.keys(amounts).length} Spielern und total ${chf(c.total)} offiziell in die Jasskasse übernehmen?`,"Übernehmen",()=>{
     const pen={};sh.rows.forEach(r=>{if(r.id&&byId(r.id)&&r.pen)pen[r.id]=r.pen;});
-    S.games.push({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:sh.photo?"foto":"tafel",photo:sh.photo||null});
+    S.games.push(avgFill({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:sh.photo?"foto":"tafel",photo:sh.photo||null}));
     if(sh.photo&&online()){try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",sh.photo),{res:true}).catch(()=>{});}catch(e){}}
     S.tafel.sheet=null;S.tafel.knecht=null;tafelTab="z";store.set("jaka_ttab","z");view="rank";save();toast("Finales Ergebnis übernommen – in den Ständen ✓");}));}
 
@@ -2106,7 +2123,7 @@ function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("
   if(!Object.keys(amounts).length){toast("Noch keine Striche");return;}
   requirePin(()=>ask(`Abend «${sh.place.trim()}» mit ${Object.keys(amounts).length} Spielern und total ${chf(c.total)} offiziell in die Jasskasse übernehmen?`,"Übernehmen",()=>{
     const pen={};sh.rows.forEach(r=>{if(byId(r.id)&&r.pen)pen[r.id]=r.pen;});
-    S.games.push({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:"foto",photo:fd.photo||null});
+    S.games.push(avgFill({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:"foto",photo:fd.photo||null}));
     if(fd.photo&&online()){try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",fd.photo),{res:true}).catch(()=>{});}catch(e){}}
     try{localStorage.removeItem(fdKey());}catch(e){}fotoDraft=null;view="rank";save();toast("Abend aus dem Foto übernommen ✓");}));}
 function fotoTool(k,b){const fd=fotoDraft;if(!fd)return;
