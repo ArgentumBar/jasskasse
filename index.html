@@ -309,6 +309,9 @@ details.arch .grp{margin:0;border-radius:0;border-top:.5px solid var(--sep)}
 .rfrom{display:flex;gap:8px;align-items:center;margin:-6px 0 14px;flex-wrap:wrap}.rfrom .stchip{flex:1;min-width:140px}.rfrom>button{flex:none}.rfrom>button{border:0;border-radius:12px;background:var(--card);color:var(--tint);font-weight:600;font-size:14px;padding:10px 12px}
 .pchk{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:#0a84ff;color:#fff;font:700 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.4)}
 .gphact{margin:2px 0 14px}.pth.sel{outline:3px solid var(--tint);outline-offset:-3px}.gpics{margin-bottom:8px}.pth.gone{display:none}
+.epos{gap:6px;padding:8px 10px}.epos .et{flex:1;min-width:0;text-align:left}.epos .ea{width:84px;flex:none;text-align:right}.ecur{color:var(--ink2);font-size:14px;flex:none}
+.edel{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--card2);color:var(--ink2);font-size:14px}
+.esum{display:flex;justify-content:space-between;align-items:baseline;padding:14px 6px 6px;font-size:17px;font-weight:600}.esum b{font-size:22px}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -558,7 +561,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9.3";let NEW_VERSION=null;
+const APP_VERSION="3.9.4";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -683,9 +686,8 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   const lastPay=id=>{const p=S.payments.filter(x=>x.member===id&&x.kind!=="korr").sort((a,b)=>b.date.localeCompare(a.date))[0];return p?`zuletzt ${chf2(p.amount)} am ${fdate(p.date)}`:"noch keine Einzahlung";};
   return `<div class="frtop"><button class="frback" data-act="adminback">‹ Mehr</button></div>
   <h1 class="lt">Admin-Bereich</h1><p class="lsub">Kasse und Konten der Mitglieder führen</p>
-  <div class="kpis adk"><div class="kpi main"><b class="num">${chf2(b.kasse)}</b><span>Kassenstand</span></div>
-    <div class="kpi"><b class="num" style="color:${b.offen>0?"var(--red)":"var(--green)"}">${chf2(Math.abs(b.offen))}</b><span>${b.offen>0?"noch offen":"Guthaben"}</span></div>
-    <div class="kpi"><b class="num">${chf2(b.free)}</b><span>frei verfügbar</span></div></div>
+  <div class="kpis adk"><div class="kpi main"><b class="num">${chf2(b.kasse)}</b><span>Kontostand Bank (aktuell)</span></div>
+    <div class="kpi main"><b class="num" style="color:${b.offen>0.004?"var(--red)":"var(--green)"};font-size:24px">${chf2(playersAmt(b))}</b><span>${playersLbl(b)}</span></div></div>
   <div class="gh">Aktuelle Periode</div>
   <div class="grp setg"><div class="setl"><span class="t">Aktuelle Periode gilt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Aktuelle Periode gilt ab"></label>
     <span class="s setsub">Das wichtigste Datum: Ab hier zählen die aktuelle Rangliste, Podest, Statistik und «verloren» in den Kontoständen der Mitglieder. Ältere Abende bleiben gespeichert.</span></div></div>
@@ -699,7 +701,7 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="grp">
     <button class="row" data-act="payments"><span class="g t">Einzahlungen</span><span class="v v2">${S.payments.length} · ${chf2(b.paid)}</span>${CHEV}</button>
     <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length} · ${chf2(b.exp)}</span>${CHEV}</button>
-    <button class="row" data-act="cfg"><span class="g"><span class="t">Kontostand Bankkonto</span><span class="s">Ausgangswert ${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
+    <button class="row" data-act="cfg"><span class="g"><span class="t">Ausgangswert Bankkonto</span><span class="s">${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
   <div class="gh">Archiv</div>
   <div class="grp"><button class="row" data-act="archimp"><span class="g"><span class="t">📜 Archiv importieren</span><span class="s">${S.games.some(g=>g.arch)?S.games.filter(g=>g.arch).length+" Einträge importiert":"Datei «archiv.json» der früheren Register wählen"}</span></span>${CHEV}</button></div>
 
@@ -737,6 +739,9 @@ function paidAdjust(id){const m=byId(id);const cur=balances().r[id].paid;
     ask(`«Einbezahlt» von ${m.name} ändern?\n${chf2(cur)} → ${chf2(v)}${note?"\nGrund: "+note:""}`,"Ändern",()=>{
       S.payments.push({id:uid("k"),member:id,date:today(),amount:diff,kind:"korr",from:cur,to:v,...(note?{note}:{}),...(myName()?{by:myName()}:{})});save();toast("Einbezahlt angepasst ✓ – im Protokoll");memberAccount(id);});};
   d.querySelector("#pa0").onclick=()=>go(0);}
+// offen>0: Spieler schulden der Kasse etwas · offen<0: Spieler haben Guthaben
+const playersLbl=b=>b.offen>0.004?"Offene Beträge der Spieler":"Guthaben der Spieler";
+const playersAmt=b=>Math.abs(b.offen);
 function balances(){
   const r={};S.members.forEach(m=>r[m.id]={m,lost:0,paid:0});
   // verloren zählt ab «Aktuelle Periode gilt ab» (Admin-Bereich)
@@ -912,8 +917,8 @@ rank(){
     </div>
   </div>
   ${(()=>{const b=balances();return `<div class="gh">Kontostand</div>
-  <div class="kasse"><div class="kl">Kassenstand heute</div><div class="kb num">${chf2(b.kasse)}</div>
-    <div class="ks"><span>Guthaben der Spieler <b class="num">${chf2(-b.offen)}</b></span><span>Frei verfügbar <b class="num">${chf2(b.free)}</b></span></div></div>`;})()}
+  <div class="kasse"><div class="kl">Kontostand Bank (aktuell)</div><div class="kb num">${chf2(b.kasse)}</div>
+    <div class="ks"><span>${playersLbl(b)} <b class="num">${chf2(playersAmt(b))}</b></span></div></div>`;})()}
   ${st.gs.length?`<div class="gh">Auszeichnungen</div>
   <div class="awards">
     <div class="aw a1"><div class="e">🏮</div><b>${lat?esc(lat.m.name):"–"}</b><span>Rote Laterne</span></div>
@@ -946,11 +951,10 @@ more(){
   <div class="grp" style="margin-top:${canAdmin()?12:6}px"><button class="row" data-act="players"><span class="g t">Spieler</span><span class="v v2">${S.members.length}</span>${CHEV}</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
-    <div class="row"><span class="g t">Kassenstand</span><span class="v num">${chf2(b.kasse)}</span></div>
-    <div class="row"><span class="g t">Guthaben der Spieler</span><span class="v num v2">${chf2(-b.offen)}</span></div>
-    <div class="row"><span class="g t">Frei verfügbar</span><span class="v num">${chf2(b.free)}</span></div>
+    <div class="row"><span class="g t">Kontostand Bank (aktuell)</span><span class="v num">${chf2(b.kasse)}</span></div>
+    <div class="row"><span class="g t">${playersLbl(b)}</span><span class="v num" style="color:${b.offen>0.004?"var(--red)":"var(--green)"}">${chf2(playersAmt(b))}</span></div>
   </div>
-  <p class="gf">Kontostand ${fdate(S.config.startDate)} + Einzahlungen − Ausgaben. Bitte mit dem Kontoauszug abgleichen.</p>
+  <p class="gf">Kontostand Bank = Ausgangswert + alle erfassten Einzahlungen − Ausgaben. Jede Einzahlung erhöht ihn. Bitte ab und zu mit dem Kontoauszug abgleichen.</p>
   <div class="gh">Offene Beträge</div>
   <div class="grp">${owe.length?owe.map(x=>canAdmin()?`<button class="row ind" data-acct="${x.m.id}">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span>${CHEV}</button>`:`<div class="row ind">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span></div>`).join(""):`<div class="row"><span class="g t" style="color:var(--ink2)">Alle haben genug einbezahlt 👍</span></div>`}</div>
   ${canAdmin()?"":`<p class="gf">Einzahlungen und Kontostände führen die Admins (Stivo, Hatsch, Fare).</p>`}
@@ -1160,22 +1164,38 @@ function listPayments(){
   const d=sheet({title:"Einzahlungen",left:"Fertig",right:"Neu",onRight:()=>editPayment(),body:`<div class="grp" style="margin-top:6px">${ps.map(p=>`<button class="row ind" data-ep="${p.id}">${avatar(p.member)}<span class="g"><span class="t">${esc(nm(p.member))}${p.kind==="korr"?' <span class="tag">Korrektur</span>':""}</span><span class="s">${fdate(p.date)}${p.kind==="korr"?` · ${chf2(p.from)} → ${chf2(p.to)}`:""}</span></span><span class="v num">${chf2(p.amount)}</span>${CHEV}</button>`).join("")}</div>`});
   d.querySelectorAll("[data-ep]").forEach(b=>b.onclick=()=>{const p=S.payments.find(x=>x.id===b.dataset.ep);if(p&&p.kind==="korr"){toast("Korrekturen bleiben fix – neue Korrektur im Konto des Mitglieds erfassen");return;}editPayment(null,b.dataset.ep);});
 }
+// Ausgabe: Titel + beliebig viele Positionen, Betrag = Summe der Positionen
 function editExpense(id){
-  const e=id?S.expenses.find(x=>x.id===id):{id:uid("e"),date:today(),text:"",amount:""};
+  const old=id?S.expenses.find(x=>x.id===id):null;
+  const e=old?{...old,items:old.items&&old.items.length?old.items.map(x=>({...x})):[{t:old.text||"",a:old.amount}]}:{id:uid("e"),date:today(),title:"",items:[{t:"",a:""}]};
+  const title=old?(old.title||old.text||""):"";
   const d=sheet({title:id?"Ausgabe":"Neue Ausgabe",right:"Sichern",onRight:()=>{
-    const a=parseFloat($("#eA").value.replace(",",".")),t=$("#eT").value.trim();if(!a||!t){toast("Text und Betrag nötig");return;}
-    const o={id:e.id,date:$("#eD").value,text:t,amount:r2(a)};
-    const i=S.expenses.findIndex(x=>x.id===o.id);if(i>=0)S.expenses[i]=o;else S.expenses.push(o);closeSheet();save();toast("Gesichert ✓");},body:`
+    const ti=$("#eTi").value.trim();const items=[...d.querySelectorAll(".epos")].map(r=>({t:r.querySelector("[data-et]").value.trim(),a:r2(parseFloat(String(r.querySelector("[data-ea]").value).replace(",","."))||0)})).filter(x=>x.t||x.a);
+    if(!ti){toast("Bitte einen Titel eingeben");return;}if(!items.length||!items.some(x=>x.a)){toast("Mindestens eine Position mit Betrag");return;}
+    const sum=r2(items.reduce((s,x)=>s+x.a,0));
+    const o={id:e.id,date:$("#eD").value||today(),title:ti,text:ti,items,amount:sum};
+    const i=S.expenses.findIndex(x=>x.id===o.id);if(i>=0)S.expenses[i]=o;else S.expenses.push(o);closeSheet();save();toast(`Ausgabe ${chf2(sum)} gesichert ✓`);},body:`
     <div class="grp" style="margin-top:6px">
-      <label class="row"><span class="t">Was</span><input class="in" id="eT" value="${esc(e.text)}" placeholder="z.B. JaKa Weekend"></label>
-      <label class="row"><span class="t">Datum</span><input class="in" type="date" id="eD" value="${e.date}"></label>
-      <label class="row"><span class="t">Betrag CHF</span><input class="in" id="eA" inputmode="decimal" value="${e.amount}" placeholder="0.00"></label>
-    </div>${id?'<button class="btn d" id="eDel">Ausgabe löschen</button>':""}`});
+      <label class="row"><span class="t">Titel</span><input class="in" id="eTi" value="${esc(title)}" placeholder="z.B. JaKa Weekend 2027" maxlength="80"></label>
+      <label class="row"><span class="t">Datum</span><input class="in" type="date" id="eD" value="${e.date}"></label></div>
+    <div class="gh">Positionen</div>
+    <div class="grp" id="ePos"></div>
+    <button class="btn" id="eAdd">＋ Position hinzufügen</button>
+    <div class="esum"><span>Total</span><b class="num" id="eSum">CHF 0.00</b></div>
+    ${id?'<button class="btn d" id="eDel">Ausgabe löschen</button>':""}`});
+  const box=d.querySelector("#ePos");
+  const row=(x={t:"",a:""})=>{const r=document.createElement("div");r.className="row epos";
+    r.innerHTML=`<input class="in et" data-et placeholder="Position, z.B. Hotel" value="${esc(x.t||"")}" maxlength="80"><span class="ecur">CHF</span><input class="in ea" data-ea inputmode="decimal" placeholder="0.00" value="${x.a===""||x.a==null?"":x.a}"><button class="edel" aria-label="Position entfernen">✕</button>`;
+    r.querySelector(".edel").onclick=()=>{if(box.children.length>1){r.remove();upd();}else{r.querySelectorAll("input").forEach(i=>i.value="");upd();}};
+    r.querySelector("[data-ea]").oninput=upd;box.appendChild(r);return r;};
+  const upd=()=>{const s=[...box.querySelectorAll("[data-ea]")].reduce((s,i)=>s+(parseFloat(String(i.value).replace(",","."))||0),0);d.querySelector("#eSum").textContent=chf2(r2(s));};
+  e.items.forEach(x=>row(x));upd();
+  d.querySelector("#eAdd").onclick=()=>{row().querySelector("[data-et]").focus();};
   const del=d.querySelector("#eDel");if(del)del.onclick=()=>ask("Ausgabe löschen?","Löschen",()=>{S.expenses=S.expenses.filter(x=>x.id!==id);closeSheet();save();});
 }
 function listExpenses(){
   const es=[...S.expenses].sort((a,b)=>b.date.localeCompare(a.date));
-  const d=sheet({title:"Ausgaben",left:"Fertig",right:"Neu",onRight:()=>editExpense(),body:`<div class="grp" style="margin-top:6px">${es.map(e=>`<button class="row" data-ee="${e.id}"><span class="g"><span class="t">${esc(e.text)}</span><span class="s">${fdate(e.date)}</span></span><span class="v num">${chf2(e.amount)}</span>${CHEV}</button>`).join("")||'<div class="row"><span class="g s">Keine Ausgaben</span></div>'}</div>`});
+  const d=sheet({title:"Ausgaben",left:"Fertig",right:"Neu",onRight:()=>editExpense(),body:`<div class="grp" style="margin-top:6px">${es.map(e=>`<button class="row" data-ee="${e.id}"><span class="g"><span class="t">${esc(e.title||e.text)}</span><span class="s">${fdate(e.date)}${e.items&&e.items.length>1?` · ${e.items.length} Positionen`:e.items&&e.items[0]&&e.items[0].t&&e.items[0].t!==(e.title||e.text)?" · "+esc(e.items[0].t):""}</span></span><span class="v num">${chf2(e.amount)}</span>${CHEV}</button>`).join("")||'<div class="row"><span class="g s">Keine Ausgaben</span></div>'}</div>`});
   d.querySelectorAll("[data-ee]").forEach(b=>b.onclick=()=>editExpense(b.dataset.ee));
 }
 
@@ -1185,7 +1205,7 @@ function editCfg(){
     <div class="grp" style="margin-top:6px">
       <label class="row"><span class="t">Kontostand</span><input class="in" id="cB" inputmode="decimal" value="${S.config.startBalance}"></label>
       <label class="row"><span class="t">per Datum</span><input class="in" type="date" id="cD" value="${S.config.startDate}"></label>
-    </div><p class="gf">Ausgangswert des Bankkontos für den Kassenstand: Kassenstand = Ausgangswert + Einzahlungen − Ausgaben. Mit der aktuellen Periode (Datum oben im Admin-Bereich) hat dieser Wert nichts zu tun.</p>`});
+    </div><p class="gf">Ausgangswert des Bankkontos: Kontostand Bank = Ausgangswert + Einzahlungen − Ausgaben. Mit der aktuellen Periode (Datum oben im Admin-Bereich) hat dieser Wert nichts zu tun.</p>`});
 }
 function editSync(){
   sheet({title:"Online-Sync",right:"Verbinden",onRight:()=>{
@@ -1788,7 +1808,7 @@ function diffLog0(a,b){const L=[];
     const ids=new Set([...Object.keys(x.amounts||{}),...Object.keys(y.amounts||{})]);ids.forEach(id=>{const p=x.amounts?.[id],q=y.amounts?.[id];if(p!==q)c.push(`${nmL(id)} ${p==null?"–":cf(p)} → ${q==null?"–":cf(q)}`);});
     const pids=new Set([...Object.keys(x.pen||{}),...Object.keys(y.pen||{})]);pids.forEach(id=>{const p=x.pen?.[id]||0,q=y.pen?.[id]||0;if(p!==q)c.push(`Penalty ${nmL(id)} ${cf(p)} → ${cf(q)}`);});return c;}));
   L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>p.kind==="korr"?`Korrektur «Einbezahlt» ${nmL(p.member)}: ${cf(p.from)} → ${cf(p.to)}${p.note?" · Grund: "+p.note:""}`:`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
-  L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.text} ${cf(e.amount)} am ${fdate(e.date)}`,(x,y)=>{const c=[];if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
+  L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.title||e.text} ${cf(e.amount)} am ${fdate(e.date)}${e.items&&e.items.length>1?" ("+e.items.map(i=>i.t+" "+cf(i.a)).join(", ")+")":""}`,(x,y)=>{const c=[];if(JSON.stringify(x.items||[])!==JSON.stringify(y.items||[])&&x.items)c.push("Positionen geändert");if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");if((x.carry||0)!==(y.carry||0))c.push(`Übertrag ${cf(x.carry)} → ${cf(y.carry)}`);return c;}));
   const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
       const lbl={rankFrom:`Aktuelle Periode gilt ab ${fdate(v||"2022-08-01")}`,startBalance:`Kontostand → ${cf(+v||0)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
