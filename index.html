@@ -330,6 +330,9 @@ details.arch .grp{margin:0;border-radius:0;border-top:.5px solid var(--sep)}
 .edel{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:var(--card2);color:var(--ink2);font-size:14px}
 .espw{display:flex;flex-wrap:wrap;gap:8px;padding:2px 4px}.esp{border:1.5px solid var(--sep);background:transparent;color:var(--ink2);border-radius:18px;padding:7px 13px;font-size:15px}.esp.on{background:var(--tint);border-color:var(--tint);color:#fff;font-weight:600}
 .esum{display:flex;justify-content:space-between;align-items:baseline;padding:14px 6px 6px;font-size:17px;font-weight:600}.esum b{font-size:22px}
+.ghr{display:block;width:100%;border:0;background:var(--card);border-radius:16px;padding:10px 10px 8px;margin-bottom:10px;text-align:left;color:var(--ink)}
+.ghrt{display:block;font-size:14px;margin:0 4px 8px;line-height:1.35}.ghrt small{display:block;color:var(--ink2);font-size:12px}
+.ghs{margin:0;pointer-events:none}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -581,7 +584,7 @@ function migrateAdmin(){if(!IS_ADMIN||S.config.mig4)return false;S.payments.forE
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.0";let NEW_VERSION=null;
+const APP_VERSION="4.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1117,7 +1120,7 @@ function saveGame(){
   if(draft.fromTafel){resetTafel();view="rank";}
   closeSheet();save();toast("Gesichert ✓");
 }
-function openGame(id){
+function openGame(id){if(histCache===null&&!online())watchHist();
   // Beste (am wenigsten verloren) zuoberst. Gleiche Beträge = gleicher Rang.
   const g=S.games.find(x=>x.id===id);const p=played(g).sort((a,b)=>a[1]-b[1]||nm(a[0]).localeCompare(nm(b[0])));const max=Math.max(...p.map(x=>x[1]),1);
   const allSame=!!g.sonder||p.length<2||p[0][1]===p[p.length-1][1]; // Sonderbuchungen (Busse, Eintritt …) ohne Podest
@@ -1142,7 +1145,12 @@ function openGame(id){
     <div class="gh">🎉 Bilder vom Abend${g.pics&&g.pics.length?` · ${g.pics.length}`:""}</div>
     ${g.pics&&g.pics.length?`<div class="pgrid gpics">${g.pics.map(pid=>`<button class="pth" data-gpic="${pid}"><img alt="Bild vom Abend" data-th="${pid}"></button>`).join("")}</div>`:`<p class="gf" style="margin:0 4px 8px">Noch keine Bilder von diesem Abend.</p>`}
     <div class="tools gphact"><button data-gpicadd="${g.id}">＋ Bilder vom Abend hinzufügen</button></div>
-    ${g.sheet&&g.sheet.rounds&&g.sheet.rows&&g.sheet.rows.length?`<div class="gh">Stände</div>${drawStaende(g.sheet,"view")}`:""}`});
+    ${(()=>{const hs=g.arch||g.sonder?[]:gameHist(g);const own=g.sheet&&g.sheet.rounds&&g.sheet.rows&&g.sheet.rows.length;const rs=own?null:histSheet(g,hs);
+      return (own?`<div class="gh">Stände</div>${drawStaende(g.sheet,"view")}`:rs?`<div class="gh">Stände · aus der digitalen Tafel</div>${drawStaende(rs,"view")}<p class="gf">Aus den ${hs.length} übernommenen Runden der Z-Tafel zusammengesetzt.</p>`:"")
+        +(hs.length?`<div class="gh">🀄 Digitale Jasstafel · ${hs.length} ${hs.length===1?"Runde":"Runden"}</div>`+hs.map(h=>{const T=h.tafel.teams;return `<button class="ghr" data-hid="${esc(h.id)}"><span class="ghrt"><b>Runde ${h.round}</b> · ${esc(hTeam(T[0]))} <b class="num">${fmt(tTotal(T[0]))}</b> : <b class="num">${fmt(tTotal(T[1]))}</b> ${esc(hTeam(T[1]))}<small>Striche ${h.st.a} : ${h.st.b}${h.tafel.knecht?" · Knecht "+esc(nm(h.tafel.knecht)):""}</small></span><div class="slate hist ghs">${histSlate(h)}</div></button>`;}).join(""):"")
+        +(histCache===null&&online()&&!g.arch&&!g.sonder?`<p class="gf" id="gHistLd">Digitale Tafel wird gesucht …</p>`:"");})()}`});
+  d.querySelectorAll(".ghr[data-hid]").forEach(b=>b.onclick=()=>openHist(b.dataset.hid));
+  if(histCache===null&&!g.arch&&!g.sonder){histWait=()=>{if(document.querySelector("#gHistLd"))openGame(id);};watchHist();}
   const nb=d.querySelector("[data-gnote]");if(nb)nb.onclick=()=>noteSheet(g.id);
   // Bilder: Hauptbild (Tafel) und Eventbilder. Hochgeladen in «Fotos Resultate» bzw. «Alpebuäbä in Äktschen».
   const cap=`${g.place} · ${fdate(g.date)}`;
@@ -1931,17 +1939,26 @@ function watchHist(){if(!online()){try{histCache=JSON.parse(store.get("jaka_hist
   if(histUnsub)return;const {fs,db}=FB;
   histUnsub=fs.onSnapshot(fs.query(fs.collection(db,"tafelhist"),fs.orderBy("at","desc"),fs.limit(300)),s=>{
     histCache=s.docs.map(d=>{try{return {id:d.id,...JSON.parse(d.data().data)};}catch(e){return null;}}).filter(Boolean);
-    if(view==="tafel"&&tafelTab==="hi")render();},()=>{histCache=histCache||[];});}
+    if(view==="tafel"&&tafelTab==="hi")render();if(histWait){const f=histWait;histWait=null;f();}},()=>{histCache=histCache||[];});}
 const hTeam=(t)=>t.players&&t.players.length?t.players.map(nm).join(" & "):t.name;
 function drawHist(){if(histCache===null)return `<p class="gf" style="text-align:center;margin:30px 0">Lade Historie …</p>`;
   if(!histCache.length)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Einträge</b><br>Bei jedem «Resultat übernehmen» kommt hier ein Abbild der Z-Tafel dazu.</p></div>`;
   const byDay={};histCache.forEach(h=>{(byDay[h.date]=byDay[h.date]||[]).push(h);});
   return Object.keys(byDay).sort().reverse().map(d=>`<div class="gh">${fdate(d)}${byDay[d][0].place?" · "+esc(byDay[d][0].place):""}</div><div class="grp">${byDay[d].sort((a,b)=>b.at-a.at).map(h=>{const T=h.tafel.teams;
     return `<button class="row" data-hid="${esc(h.id)}"><span class="hround">R${h.round}</span><span class="g"><span class="t">${esc(hTeam(T[0]))} <b class="num">${fmt(tTotal(T[0]))}</b> : <b class="num">${fmt(tTotal(T[1]))}</b> ${esc(hTeam(T[1]))}</span><span class="s">Striche ${h.st.a} : ${h.st.b}${h.tafel.knecht?" · Knecht "+esc(nm(h.tafel.knecht)):""}${h.by?" · übernommen von "+esc(h.by):""} · ${new Date(h.at).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</span></span>${CHEV}</button>`;}).join("")}</div>`).join("");}
+function histSlate(h){const keep=S.tafel;S.tafel=h.tafel;let html="";
+  try{html=h.tafel.teams.map((t,i)=>`<div class="half"><div class="th"><span class="tn">${esc(hTeam(t))}</span><span class="tt num">${h.tafel.berg===i?'<span class="bd">⛰ Berg</span>':""}${h.tafel.sieg===i?'<span class="bd">🏆 Sieg</span>':""}${fmt(tTotal(t))}</span></div>${zSvg(t,i)}</div>`).join('<div class="mid"></div>');}finally{S.tafel=keep;}
+  return html;}
+// Runden der digitalen Tafel für einen Abend (gleiches Datum, je Runde der neueste Eintrag)
+function gameHist(g){if(!histCache)return [];const by={};histCache.filter(h=>h.date===g.date&&h.tafel&&h.tafel.teams).forEach(h=>{if(!by[h.round]||h.at>by[h.round].at)by[h.round]=h;});
+  return Object.values(by).sort((a,b)=>a.round-b.round);}
+// Stände aus den Runden zusammensetzen (für Abende, die ohne Stände gespeichert wurden)
+function histSheet(g,hs){if(!hs.length||!hs.every(h=>h.col))return null;const ids=[];hs.forEach(h=>Object.keys(h.col).forEach(id=>{if(!ids.includes(id))ids.push(id);}));
+  return {rounds:hs.length,rows:ids.map(id=>({id:byId(id)?id:null,name:nm(id),c:hs.map(h=>h.col[id]||""),w:g.amounts[id]!=null?String(g.amounts[id]):""})),wt:""};}
+let histWait=null;
 function openHist(id){const h=(histCache||[]).find(x=>x.id===id);if(!h)return;
   // Zeichnung mit dem gespeicherten Tafel-Zustand erzeugen
-  const keep=S.tafel;S.tafel=h.tafel;let html="";
-  try{html=h.tafel.teams.map((t,i)=>`<div class="half"><div class="th"><span class="tn">${esc(hTeam(t))}</span><span class="tt num">${h.tafel.berg===i?'<span class="bd">⛰ Berg</span>':""}${h.tafel.sieg===i?'<span class="bd">🏆 Sieg</span>':""}${fmt(tTotal(t))}</span></div>${zSvg(t,i)}</div>`).join('<div class="mid"></div>');}finally{S.tafel=keep;}
+  const html=histSlate(h);
   sheet({title:`Runde ${h.round} · ${fdate(h.date)}`,left:"Schliessen",body:`<div class="slate hist">${html}</div>
     <div class="grp" style="margin-top:12px">${h.tafel.teams.map((t,i)=>`<div class="row"><span class="g t">${esc(hTeam(t))}</span><span class="v num">${[h.st.a,h.st.b][i]} Striche</span></div>`).join("")}
     ${h.tafel.knecht?`<div class="row"><span class="g t">Knecht ${esc(nm(h.tafel.knecht))}</span><span class="v">Ø</span></div>`:""}</div>
