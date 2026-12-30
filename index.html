@@ -556,7 +556,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.8";let NEW_VERSION=null;
+const APP_VERSION="3.8.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -810,7 +810,9 @@ function showSmoke(team,berg){document.querySelector(".smoke")?.remove();
   d.querySelector("button").onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove();};
   try{navigator.vibrate&&navigator.vibrate([120,80,120,80,240]);}catch(e){}
   document.body.appendChild(d);setTimeout(()=>d.remove(),9000);}
-function render(){
+let renderPending=false;
+function render(){const ae=document.activeElement;if(ae&&(ae.id==="customFrom"||ae.id==="rankFrom")){renderPending=true;return;} // Kalender offen: nicht neu zeichnen
+  renderPending=false;
   bergCheck();
   document.querySelectorAll("#tabs button[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===(view==="fotores"?"photos":view)));
   $("#smallTitle").textContent=TITLES[view];
@@ -1631,7 +1633,12 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
     <details class="sthelp"><summary>So wird gerechnet</summary>
       <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`}`;}
-document.addEventListener("change",e=>{const x=e.target;if(x.id==="customFrom"&&x.value){store.set("jaka_from",x.value);render();return;}if(x.id==="rankFrom"&&x.value){S.config.rankFrom=x.value;save();toast("Rangliste zählt ab "+fdate(x.value));return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
+// Datumsfelder: erst übernehmen, wenn der Kalender geschlossen ist (sonst springt iOS bei jeder Monat/Jahr-Wahl raus)
+const pendDate={};
+document.addEventListener("focusout",e=>{const x=e.target;if(x&&(x.id==="customFrom"||x.id==="rankFrom")&&renderPending&&!(x.id in pendDate))setTimeout(render,0);if(!x||!(x.id in pendDate))return;const v=pendDate[x.id];delete pendDate[x.id];
+  if(x.id==="customFrom"){if(v&&v!==store.get("jaka_from")){store.set("jaka_from",v);render();}}
+  else if(x.id==="rankFrom"){if(v&&v!==rankFrom()){S.config.rankFrom=v;save();toast("Rangliste zählt ab "+fdate(v));}}});
+document.addEventListener("change",e=>{const x=e.target;if(x.id==="customFrom"||x.id==="rankFrom"){if(x.value){pendDate[x.id]=x.value;if(document.activeElement!==x)x.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));}return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
 function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
