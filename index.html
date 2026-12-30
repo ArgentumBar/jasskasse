@@ -603,7 +603,7 @@ function migrateAdmin(){if(!IS_ADMIN)return false;let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.3";let NEW_VERSION=null;
+const APP_VERSION="4.4";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1523,7 +1523,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.stc){const [i,r]=b.dataset.stc.split(":").map(Number);const sh=curSheet();roundEditor(r,sh&&sh.rows[i]&&sh.rows[i].id);return;}
   if(b.dataset.tool==="stround"){const sh=curSheet();snap();sh.rounds++;sh.rows.forEach(r=>r.c.push(""));curSave();roundEditor(sh.rounds-1);return;}
   if(b.dataset.tool==="stplayer"){addPlayerSheet();return;}
-  if(b.dataset.pen!==undefined){penaltySheet(+b.dataset.pen);return;}
+  if(b.dataset.pen!==undefined){view==="fotores"?fotoWho(+b.dataset.pen):penaltySheet(+b.dataset.pen);return;}
   if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+curSheet().rounds+") löschen?","Löschen",()=>{const sh=curSheet();sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)curSetSheet(null);curSave();});return;}
   if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{curSetSheet(null);curSave();});return;}
   if(b.dataset.target){snap();tafel().target=+b.dataset.target;tSave();}
@@ -1750,8 +1750,19 @@ function icloudSettings(){requirePin(()=>{const ic=S.config.icloud||{res:"",act:
 
 /* ============ KI: Kreidetafel automatisch lesen (Firebase AI Logic / Gemini) ============ */
 const APPCHECK_KEY="6LeqUU4uAAAAAJ3lMqltqC2A1hEvcmH90ywxlKrY"; // öffentlicher reCAPTCHA-Websiteschlüssel (kein Geheimnis)
-const AI_MODELS=["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash"]; // schnellstes zuerst; die anderen nur als Ersatz
-const AI_ALIAS={mitch:"mitch",hatsch:"mitch",badolio:"badolio",oli:"badolio",zahner:"zahner",fablis:"zahner",fabli:"zahner",cler:"cler","c-ler":"cler",kenny:"kenny",stivo:"stivo",fare:"fare",dave:"dave",lui:"lui"};
+const AI_MODELS=["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"]; // genaues Modell zuerst (Handschrift), die anderen als Ersatz
+const AI_ALIAS={mitch:"mitch",hatsch:"mitch",hätsch:"mitch",hatschi:"mitch",badolio:"badolio",oli:"badolio",olli:"badolio",zahner:"zahner",fablis:"zahner",fabli:"zahner",fabi:"zahner",cler:"cler","c-ler":"cler",celer:"cler",kenny:"kenny",kenni:"kenny",keny:"kenny",keni:"kenny",kendy:"kenny",kenn:"kenny",stivo:"stivo",stifo:"stivo",stevo:"stivo",fare:"fare",fari:"fare",dave:"dave",dav:"dave",lui:"lui",louis:"lui",luis:"lui"};
+// Gelernte Schreibweisen: jede Zuordnung «Wer ist das?» wird club-weit gemerkt (S.config.aliases)
+const learnedAlias=()=>S.config.aliases||{};
+// Wissen für die KI: Mitglieder, Schreibweisen und Reihenfolge der letzten Tafeln
+function aiContext(){const act=S.members.filter(m=>!m.ex&&(m.active||m.id==="cler"));
+  const alt={};Object.entries({...AI_ALIAS,...learnedAlias()}).forEach(([a,id])=>{if(byId(id))(alt[id]=alt[id]||new Set()).add(a);});
+  const list=act.map(m=>`${m.id} = ${m.name}${m.active?"":" (passiv)"}; auf der Tafel z.B.: ${[...(alt[m.id]||[])].join(", ")}`).join("\n");
+  const last=S.games.filter(g=>g.sheet&&g.sheet.rows&&!g.arch).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const order=last?last.sheet.rows.map(r=>byId(r.id)?byId(r.id).name:r.name).join(", "):"";
+  return `\n\nMITGLIEDER (id = Übername; so steht der Name oft in Kreide-Handschrift):\n${list}\n`+
+    (order?`Reihenfolge der Zeilen auf der letzten Tafel (meist ähnlich): ${order}\n`:"")+
+    `Handschrift-Hinweise: Grossbuchstaben K/H/F und kurze Namen werden oft verwechselt; prüfe jeden Namen gegen diese Liste. Jedes Mitglied steht höchstens einmal auf der Tafel. Ordne jedem Namen in "mitglied" die passende id zu (oder "gast"), und setze "sicher":true nur, wenn du dir beim Namen sicher bist.`;}
 const AI_PROMPT=`Du liest ein Foto einer Kreidetafel (Jasstafel) des Jassclubs. Aufbau: Jede Zeile ist ein Spieler (Name links),
 jede Spalte ist eine Runde. In den Feldern stehen die Striche meist als Strichliste: senkrechte Striche, je 4 mit einem
 Querstrich ergeben ein Bündel von 5 (also IIII mit Querstrich = 5, III = 3). Zähle sie genau und gib die Anzahl als Zahl an.
@@ -1761,7 +1772,7 @@ Rechts steht oft der Betrag in CHF pro Spieler (z.B. "10.-" = 10), unten evtl. e
 Mögliche Namen: Hatsch, Mitch, Kenny, Stivo, C-ler, Fare, Dave, Fablis, Zahner, Oli, Badolio, Lui, oder Gäste.
 Gib NUR JSON zurück, genau in dieser Form:
 {"datum":"YYYY-MM-DD oder leer","ort":"falls auf der Tafel, sonst leer","runden":Anzahl,
- "spieler":[{"name":"wie geschrieben","felder":["3","–","Ø",""],"chf":"Zahl oder leer","gedenken":false}],"total":"Zahl oder leer","unsicher":"kurze Notiz, was schwer lesbar war"}
+ "spieler":[{"name":"wie geschrieben","mitglied":"id aus der Mitgliederliste oder gast","sicher":true,"felder":["3","–","Ø",""],"chf":"Zahl oder leer","gedenken":false}],"total":"Zahl oder leer","unsicher":"kurze Notiz, was schwer lesbar war"}
 Regeln: "felder" hat für jeden Spieler genau "runden" Einträge, von links nach rechts. Erfinde nichts: Unlesbares als "" und in "unsicher" erwähnen.
 Kontrolle: 1 Strich = CHF 2. Wenn ein Spieler nur Zahlen/Striche hat, muss CHF = Summe der Striche × 2 sein. Passt es nicht, zähle die Striche dieses Spielers nochmals genau nach.`;
 async function aiReadTafel(dataUrl){
@@ -1772,7 +1783,7 @@ async function aiReadTafel(dataUrl){
   let last;
   for(const name of AI_MODELS){try{
     const model=ai.getGenerativeModel(inst,{model:name,generationConfig:{responseMimeType:"application/json",temperature:0}});
-    const r=await Promise.race([model.generateContent([AI_PROMPT,{inlineData:{mimeType:m[1],data:m[2]}}]),new Promise((_,x)=>setTimeout(()=>x(new Error("timeout")),30000))]);
+    const r=await Promise.race([model.generateContent([AI_PROMPT+aiContext(),{inlineData:{mimeType:m[1],data:m[2]}}]),new Promise((_,x)=>setTimeout(()=>x(new Error("timeout")),30000))]);
     const txt=r.response.text().replace(/^```json|```$/g,"").trim();return JSON.parse(txt);
   }catch(e){last=e;if(!/not found|404|unsupported|no longer|429|overload|timeout|503|unavailable/i.test(String(e)))break;}}
   throw last;}
@@ -1916,6 +1927,18 @@ function addPlayerSheet(){const sh=curSheet();if(!sh)return;const have=new Set(s
   d.querySelectorAll("[data-addp]").forEach(b=>b.onclick=()=>{snap();const sh=curSheet();if(!sh)return;const id=b.dataset.addp;if(sh.rows.some(x=>x.id===id)){closeSheet();return;}sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});
     sortRows(sh);closeSheet();curSave();toast(nm(id)+" hinzugefügt");});}
 /* ============ Penalty in den Ständen ============ */
+// Foto-Resultat: Namen antippen → Mitglied ändern (tauscht, falls schon vergeben) oder Penalty
+function fotoWho(ri){const fd=fotoDraft,sh=fd&&fd.sh,row=sh&&sh.rows[ri];if(!row)return;
+  const d=sheet({title:"Wer ist das?",left:"Abbrechen",body:`<p class="gf" style="margin:4px 4px 10px">Auf der Tafel: <b>«${esc(row.raw||row.name)}»</b> · ${row.c.filter(v=>v!=="").join(" · ")||"keine Striche"}</p>
+    <div class="grp">${S.members.filter(m=>!m.ex).map(m=>{const other=sh.rows.find((r,i)=>i!==ri&&r.id===m.id);return `<button class="row ind" data-who="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":' <span class="tag">passiv</span>'}</span>${other?`<span class="s">steht schon in einer anderen Zeile – wird getauscht</span>`:""}</span>${row.id===m.id?'<span class="v" style="color:var(--tint);font-weight:700">✓</span>':""}</button>`;}).join("")}
+      <button class="row" data-who=""><span class="g t">Gast</span>${byId(row.id)?"":'<span class="v" style="color:var(--tint);font-weight:700">✓</span>'}</button></div>
+    <button class="btn" id="wPen">Penalty vergeben</button>`});
+  d.querySelectorAll("[data-who]").forEach(b=>b.onclick=()=>{const id=b.dataset.who;
+    if(id){const o=sh.rows.find((r,i)=>i!==ri&&r.id===id);if(o){if(byId(row.id)){o.id=row.id;o.name=nm(row.id);}else{o.id="gast_"+Date.now();o.name=o.raw||"Gast";}}
+      row.id=id;row.name=nm(id);const k=normName(row.raw||"");if(k&&k.length>1&&!AI_ALIAS[k]&&learnedAlias()[k]!==id){S.config.aliases={...learnedAlias(),[k]:id};save();}}
+    else{row.id="gast_"+Date.now();row.name=row.raw||row.name;}
+    delete row.ask;delete row.sugg;closeSheet();fdPersist();render();toast(id?`«${row.raw||row.name}» = ${nm(id)} – gemerkt`:"Als Gast eingetragen");});
+  d.querySelector("#wPen").onclick=()=>{closeSheet();penaltySheet(ri);};}
 function penaltySheet(focus){const sh=curSheet();if(!sh)return;
   // alle aktiven Mitglieder anbieten; wer noch nicht in den Ständen steht, wird beim Speichern ergänzt
   const ids=[...new Set([...sh.rows.map(r=>r.id).filter(Boolean),...S.members.filter(m=>m.active).map(m=>m.id)])];
@@ -2083,7 +2106,7 @@ function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let 
     pp=p;p=c;}return p[n];}
 function matchMember(raw){const k=normName(raw);if(!k)return {id:null,sure:false,cands:[]};
   const keys={};S.members.forEach(m=>{[m.name,m.id].forEach(x=>{const nk=normName(x);if(nk)keys[nk]=m.id;});});
-  Object.entries(AI_ALIAS).forEach(([a,id])=>{if(byId(id))keys[normName(a)]=id;});
+  Object.entries({...AI_ALIAS,...learnedAlias()}).forEach(([a,id])=>{if(byId(id))keys[normName(a)]=id;});
   if(keys[k])return {id:keys[k],sure:true,cands:[keys[k]]};
   const sc={};Object.entries(keys).forEach(([nk,id])=>{const s=1-lev(k,nk)/Math.max(k.length,nk.length)+(nk[0]===k[0]?0.08:0);if(!(id in sc)||s>sc[id])sc[id]=s;});
   const cands=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]);const best=cands[0];
@@ -2094,9 +2117,15 @@ function fotoRows(j,old){const R=Math.max(1,Math.min(12,parseInt(j.runden)||Math
     if(p.gedenken===true||(p.felder||[]).some(f=>/♡|❤|herz/i.test(String(f)))){gedenken.push(String(p.name||"").trim());return;}
     const raw=String(p.name||"").trim()||"?";const mm=matchMember(raw);
     const row={name:raw,c:Array.from({length:R},(_,i)=>normCell((p.felder||[])[i])),w:String(p.chf??"").replace(",",".").replace(/[^\d.]/g,"")};
+    const ai=byId(String(p.mitglied||"").toLowerCase())?String(p.mitglied).toLowerCase():null;
     if(mm.sure&&!used.has(mm.id)){row.id=mm.id;row.name=nm(mm.id);used.add(mm.id);}
-    else{row.id="gast_"+(++gi);row.raw=raw;row.ask=true;row.sugg=mm.sugg&&!used.has(mm.sugg)?mm.sugg:null;}
+    // KI ist sicher und der Name passt einigermassen (oder es ist ein bekannter Anfangsbuchstabe) → übernehmen
+    else if(ai&&p.sicher===true&&!used.has(ai)&&(mm.sugg===ai||normName(raw)[0]===normName(nm(ai))[0])){row.id=ai;row.name=nm(ai);used.add(ai);}
+    else{row.id="gast_"+(++gi);row.raw=raw;row.ask=true;row.sugg=(ai&&!used.has(ai)?ai:null)||(mm.sugg&&!used.has(mm.sugg)?mm.sugg:null);}
     rows.push(row);});
+  // Ausschlussverfahren: bleibt genau ein unklarer Name und genau ein aktives Mitglied übrig, ist das der Vorschlag
+  const open=rows.filter(r=>r.ask),freeAct=S.members.filter(m=>m.active&&!m.ex&&!used.has(m.id));
+  if(open.length===1&&freeAct.length===1&&!open[0].sugg)open[0].sugg=freeAct[0].id;
   // Vorschläge, die inzwischen sicher vergeben sind, verwerfen
   rows.forEach(r=>{if(r.ask&&r.sugg&&used.has(r.sugg))r.sugg=null;});
   return {rounds:R,rows,gedenken,wt:String(j.total??"").replace(",",".").replace(/[^\d.]/g,""),date:/^\d{4}-\d{2}-\d{2}$/.test(j.datum||"")?j.datum:(old&&old.date)||today(),place:(old&&old.place)||(j.ort?String(j.ort).slice(0,40):"")};}
@@ -2128,7 +2157,7 @@ function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("
     try{localStorage.removeItem(fdKey());}catch(e){}fotoDraft=null;view="rank";save();toast("Abend aus dem Foto übernommen ✓");}));}
 function fotoTool(k,b){const fd=fotoDraft;if(!fd)return;
   if(k==="fotoasg"){const row=fd.sh.rows[+b.dataset.ri];if(!row)return;const id=b.dataset.mid;
-    if(id){row.id=id;row.name=nm(id);}else{row.name=row.raw||row.name;}delete row.ask;delete row.sugg;fdPersist();render();toast(id?`«${row.raw}» = ${nm(id)}`:`«${row.raw}» als Gast`);return;}
+    if(id){row.id=id;row.name=nm(id);const k=normName(row.raw);if(k&&k.length>1&&!AI_ALIAS[k]&&learnedAlias()[k]!==id){S.config.aliases={...learnedAlias(),[k]:id};save();}}else{row.name=row.raw||row.name;}delete row.ask;delete row.sugg;fdPersist();render();toast(id?`«${row.raw}» = ${nm(id)}`:`«${row.raw}» als Gast`);return;}
   if(k==="fotoback"){view="photos";render();return;}
   if(k==="fotozoom"){showPhotoViewer(fd.src);return;}
   if(k==="fotoreread"){if(!fd.src){toast("Zuerst ein Foto wählen");return;}ask("Tafel nochmals lesen?\nDeine Korrekturen werden durch das neue Ergebnis ersetzt.","Nochmals lesen",()=>fotoRead());return;}
