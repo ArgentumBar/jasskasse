@@ -43,6 +43,20 @@ button{font:inherit;color:inherit}
 .tt{font:700 34px Caveat,cursive;letter-spacing:.5px}
 .prog{height:4px;margin:2px 6px 0;border-radius:2px;background:rgba(244,241,232,.12);overflow:hidden}
 .prog i{display:block;height:100%;background:rgba(244,241,232,.7)}
+.wmgo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;border-radius:16px;padding:13px 16px;margin:0 0 12px;background:linear-gradient(150deg,#2f5d4a,#1d3d30);color:#f4f1e8;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.wmgo b{font-size:18px}.wmgo span{font-size:13px;opacity:.8}.tsub{margin-top:-4px}
+body.wmode .top,body.wmode .tabs,body.wmode #testBanner{display:none!important}body.wmode{overflow:hidden;overscroll-behavior:none}
+.wrm{position:fixed;inset:0;z-index:25;background:#0e1411;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 4px) 6px calc(env(safe-area-inset-bottom) + 6px)}
+.wmbar{display:flex;gap:6px;align-items:center;flex:none;padding:2px 2px 6px}
+.wmbar button{border:0;border-radius:10px;background:rgba(244,241,232,.1);color:#f4f1e8;font-size:17px;font-weight:600;height:38px;min-width:42px;padding:0 10px}
+.wmbar button.on{background:#c9a24a;color:#1b1b1b}.wmbar button:disabled{opacity:.35}
+.wmbar .wx{background:rgba(244,241,232,.18)}.wmbar .wtg{font-size:14px}.wmbar .wtake{margin-left:auto;background:#2fb36b;color:#fff;font-size:15px}
+.wslate{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:6px 8px}
+.wslate .half{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:0}
+.wslate .zs{flex:1 1 0;min-height:0;height:100%;width:100%}
+.wslate .th .tn{font-size:24px}.wslate .th .tt{font-size:30px}
+.wslate .tb{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:2px 0 0}.wslate .tb button{font-size:min(17px,4.1vw);padding:6px 0;min-height:38px;text-overflow:clip}
+.wslate .mid{margin:4px 0}.wslate.erasing{box-shadow:inset 0 0 0 3px #c9a24a}
 .zs{display:block;width:100%;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .zs .chalk{fill:none;stroke:#f4f1e8;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;opacity:.93;filter:drop-shadow(0 0 .6px rgba(255,255,255,.6))}
 .zs .lines path{stroke-width:3.4;opacity:.85}
@@ -584,7 +598,7 @@ function migrateAdmin(){if(!IS_ADMIN||S.config.mig4)return false;S.payments.forE
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.1";let NEW_VERSION=null;
+const APP_VERSION="4.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -857,6 +871,7 @@ function render(){const ae=document.activeElement;if(ae&&(ae.id==="customFrom"||
   bergCheck();
   document.querySelectorAll("#tabs button[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===(view==="fotores"?"photos":view)));
   document.querySelectorAll(".thome").forEach(b=>b.classList.toggle("on",view==="home"));
+  if(view!=="tafel"||tafelTab!=="z")writeMode=false;document.body.classList.toggle("wmode",writeMode);
   $("#smallTitle").textContent=TITLES[view];
   $("#view").innerHTML=V[view]();decorate();
   const cb=$("#chatBar");if(cb){cb.hidden=!(view==="chat"&&online());document.body.classList.toggle("inchat",view==="chat");}
@@ -1392,10 +1407,12 @@ function drawTafel(){
   const tf=tafel();const st=settle();const hasPlayers=tf.teams.every(t=>t.players.length);
   const nR=tf.sheet?tf.sheet.rounds:0;
   const tabs=`<div class="seg ttabs"><button data-ttab="z" class="${tafelTab==="z"?"on":""}">Z-Tafel</button><button data-ttab="st" class="${tafelTab==="st"?"on":""}">Stände${nR?` · ${nR}`:""}</button><button data-ttab="hi" class="${tafelTab==="hi"?"on":""}">Historie</button></div>`;
-  if(tafelTab==="hi"){watchHist();return `<h1 class="lt">Jasstafel</h1>${suitRow(24)}<p class="lsub">Abbild jeder übernommenen Z-Tafel</p>${tabs}${drawHist()}`;}
-  if(tafelTab==="st")return `<h1 class="lt">Jasstafel</h1>${suitRow(24)}<p class="lsub">Stände des Abends · eine Spalte pro Runde</p>${tabs}${drawStaende()}`;
+  if(tafelTab==="hi"){watchHist();return `${tabs}<p class="lsub tsub">Abbild jeder übernommenen Z-Tafel</p>${drawHist()}`;}
+  if(tafelTab==="st")return `${tabs}${drawStaende()}`;
   const kn=tf.knecht&&byId(tf.knecht)?tf.knecht:null;
-  return `<h1 class="lt">Jasstafel</h1>${suitRow(24)}<p class="lsub">Schieber · tippe aufs Z, um Striche zu machen</p>${tabs}
+  if(writeMode)return drawWrite(tf);
+  return `${tabs}
+  <button class="wmgo" data-tool="wenter"><b>✍️ Schreibmodus</b><span>Tafel auf dem ganzen Bildschirm</span></button>
   <div class="seg">${[1000,2000,2500,3000,4000].map(n=>`<button data-target="${n}" class="${tf.target===n?"on":""}">bis ${fmt(n)}</button>`).join("")}</div>
   <div class="slate${tisch?" tisch":""}">${tf.teams.map((t,i)=>`
     <div class="half${tisch&&i===0?" flip":""}">
@@ -1419,6 +1436,23 @@ function drawTafel(){
   <div class="grp"><button class="row ind" data-tool="knecht">${kn?avatar(kn):'<span class="av" style="background:var(--card2);color:var(--ink2)">+</span>'}<span class="g"><span class="t">${kn?esc(nm(kn)):"Kein Knecht"}</span><span class="s">Spielt jeweils beim Team, das Trumpf macht. Zahlt am Schluss den Ø der Runde.</span></span>${CHEV}</button></div>
   ${hasPlayers?(tafelDone(tf)?`<button class="btn p" data-tool="take">Resultat übernehmen → Stände</button>`:`<button class="btn" data-tool="take" aria-disabled="true" style="opacity:.55">Resultat übernehmen → Stände</button><p class="gf" style="text-align:center;margin-top:6px">Geht erst, wenn ein Team ${fmt(tf.target)} Punkte erreicht hat (noch ${fmt(Math.max(0,tf.target-Math.max(...tf.teams.map(tTotal))))} bis zum Ziel).</p>`):""}
   <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links) +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>`;}
+// Schreibmodus: nur die Tafel, bildschirmfüllend. Alles andere bleibt im normalen Modus.
+let writeMode=false;const TARGETS=[1000,2000,2500,3000,4000];
+function drawWrite(tf){const done=tafelDone(tf)&&tf.teams.every(t=>t.players.length);
+  return `<div class="wrm">
+  <div class="wmbar"><button class="wx" data-tool="wexit">✕ Fertig</button>
+    <button data-tool="wtarget" class="wtg">bis ${fmt(tf.target)}</button>
+    <button data-tool="undo" ${undoStack.length?"":"disabled"} aria-label="Rückgängig">↶</button>
+    <button data-tool="erase" class="${erase?"on":""}" aria-label="Radieren">⌫</button>
+    <button data-tool="tisch" class="${tisch?"on":""}" aria-label="Tisch-Modus">⇅</button>
+    ${done?'<button class="wtake" data-tool="take">Übernehmen</button>':""}</div>
+  <div class="slate wslate${tisch?" tisch":""}${erase?" erasing":""}">${tf.teams.map((t,i)=>`
+    <div class="half${tisch&&i===0?" flip":""}">
+      <div class="th"><button class="tn" data-tname="${i}">${esc(t.players.length?t.players.map(nm).join(" & "):t.name)}</button><span class="tt num">${tf.berg===i?'<span class="bd">⛰</span>':""}${tf.sieg===i?'<span class="bd">🏆</span>':""}${fmt(tTotal(t))}</span></div>
+      <div class="prog"><i style="width:${Math.min(100,tTotal(t)/tf.target*100)}%"></i><b style="left:50%"></b></div>
+      ${zSvg(t,i)}
+      <div class="tb"><button data-pts="${i}">+ Pkt</button><button data-match="${i}">Match</button><button data-konter="${i}">Konter</button><button data-q="${i}" data-n="20">Stöck</button><button data-berg="${i}" class="bgb${tf.berg===i?" on":""}">Berg</button><button data-sieg="${i}" class="sgb${tf.sieg===i?" on":""}">Sieg</button></div>
+    </div>`).join('<div class="mid"></div>')}</div></div>`;}
 function tafelTap(z,ti){const t=tafel().teams[ti];snap();const d=erase?-1:1;
   if(z==="h")t.h=Math.max(0,t.h+d);else if(z==="f")t.f=Math.max(0,t.f+d);else if(z==="z")t.z=Math.max(0,t.z+d);
   else if(z==="match")t.match=Math.max(0,t.match+d);else if(z==="breaks")t.breaks=Math.max(0,t.breaks+d);
@@ -1459,6 +1493,9 @@ document.addEventListener("click",e=>{
   if(b.dataset.ttab){tafelTab=b.dataset.ttab;store.set("jaka_ttab",tafelTab);render();return;}
   if(b.dataset.tool==="knecht"){knechtSheet();return;}
   if(b.dataset.tool==="take"){takeResult();return;}
+  if(b.dataset.tool==="wenter"){writeMode=true;scrollTo(0,0);render();return;}
+  if(b.dataset.tool==="wexit"){writeMode=false;render();scrollTo(0,0);return;}
+  if(b.dataset.tool==="wtarget"){const tf=tafel();const i=TARGETS.indexOf(tf.target);snap();tf.target=TARGETS[(i+1)%TARGETS.length];tSave();toast("Ziel: "+fmt(tf.target)+" Punkte");return;}
   if(b.dataset.tool==="stfinal"){view==="fotores"?finalFoto():finalStaende();return;}
   if(b.dataset.tool==="stpen"){penaltySheet(null);return;}
   if(b.dataset.tool==="stphoto"){openStPhoto();return;}
