@@ -556,7 +556,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.8.1";let NEW_VERSION=null;
+const APP_VERSION="3.8.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -864,7 +864,15 @@ chat(){return drawChat();},
 rank(){
   const st=stats();const passive=st.rows.filter(r=>!r.m.active&&r.n).sort((a,b)=>b.lost-a.lost);
   // Bester = wer am wenigsten verloren hat (wer an keinem Abend war, kommt ans Ende)
-  const rows=[...st.rows].filter(r=>r.m.active).sort((a,b)=>(!a.n-!b.n)||a.lost-b.lost||a.m.name.localeCompare(b.m.name));
+  // Eigener Zeitraum: gewertet wird nur, wer schon beim ersten Abend des Zeitraums dabei war (Eintritt = erster Abend überhaupt).
+  // Wer später dazukam, steht unten ohne Rang.
+  let later=[];
+  const firstIn=st.gs.reduce((m,g)=>g.date<m?g.date:m,"9999");
+  const joined=id=>S.games.reduce((m,g)=>!g.sonder&&g.amounts[id]!=null&&g.date<m?g.date:m,"9999");
+  let rows=[...st.rows].filter(r=>r.m.active);
+  if(yearSel==="custom"&&st.gs.length){later=rows.filter(r=>joined(r.m.id)>firstIn);rows=rows.filter(r=>joined(r.m.id)<=firstIn);
+    later.sort((a,b)=>joined(a.m.id).localeCompare(joined(b.m.id)));}
+  rows.sort((a,b)=>(!a.n-!b.n)||a.lost-b.lost||a.m.name.localeCompare(b.m.name));
   const max=Math.max(...rows.map(r=>r.lost),1);
   const withN=rows.filter(r=>r.n);const actTop=st.topNightAct;
   const fox=withN.length?[...withN].sort((a,b)=>a.avg-b.avg)[0]:null;
@@ -886,6 +894,8 @@ rank(){
     const a=rest.slice(0,Math.max(0,5-base)),h=rest.slice(Math.max(0,5-base));
     return `${a.length?`<div class="grp">${a.map((r,i)=>row(r,i)).join("")}</div>`:""}
     ${h.length?`<div class="holzhead"><span>Holzklasse</span><small>ab Rang 5</small></div><div class="grp holzgrp">${h.map((r,i)=>row(r,i+a.length)).join("")}</div>`:""}`;})()}
+  ${later.length?`<div class="gh">Später dazugekommen · ohne Rang</div><div class="grp">${later.map(r=>`<button class="row ind" data-player="${r.m.id}">${avatar(r.m.id)}<span class="g"><span class="t">${esc(r.m.name)}</span><span class="s">dabei seit ${fdate(joined(r.m.id))}</span></span><span style="text-align:right"><span class="v num">${chf(r.lost)}</span><span class="s" style="display:block">${ab(r.n)} · Ø ${fmt1(r.avg)}</span></span></button>`).join("")}</div>
+  <p class="gf">Diese Mitglieder waren nicht ab Beginn des gewählten Zeitraums dabei und werden darum nicht gewertet.</p>`:""}
   ${passive.length?`<div class="gh">Passivmitglieder · nicht in der Wertung</div><div class="grp">${passive.map(r=>`<button class="row ind" data-player="${r.m.id}">${avatar(r.m.id).replace('class="av"','class="av" style="opacity:.45;background:'+color(r.m.id)+'"')}<span class="g"><span class="t" style="color:var(--ink2)">${esc(r.m.name)}</span>${r.m.passiveSince?`<span class="s">passiv seit ${fmon(r.m.passiveSince)}</span>`:""}</span><span class="v num v2">${chf(r.lost)}</span></button>`).join("")}</div>`:""}
   <div class="gh">Total verjasst</div>
   <div class="hero">
