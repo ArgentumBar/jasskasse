@@ -69,7 +69,7 @@ body.wmode .top,body.wmode .tabs,body.wmode #testBanner{display:none!important}b
 .zs .thin{stroke-width:1.6!important;opacity:.45!important}
 .zs .lbl{fill:rgba(244,241,232,.6);font:600 15px Caveat,cursive}
 .zs .rest{fill:#f4f1e8;stroke:#f4f1e8;stroke-width:1.4;paint-order:stroke;font:700 52px Caveat,cursive;pointer-events:none}
-.zs .hit{fill:transparent;cursor:pointer}
+.zs .hit{fill:transparent;cursor:pointer;touch-action:manipulation}
 .zs path.sk{stroke:#ff5a4f}.zs path.sb{stroke:#6f757b;opacity:1;filter:none}.zs path.sg{stroke:#f6c445;filter:drop-shadow(0 0 .8px rgba(246,196,69,.8))}
 .zs .bc ellipse{fill:none;stroke:#f4f1e8;stroke-width:2.4;opacity:.9}
 .zs .bc .bl{fill:#f4f1e8;font:700 22px Caveat,cursive}
@@ -609,7 +609,7 @@ function migrateAdmin(){if(!IS_ADMIN)return false;let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.5.1";let NEW_VERSION=null;
+const APP_VERSION="4.5.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -671,7 +671,7 @@ async function initFirebase(){
     const ref=fs.doc(db,"jasskasse","main");FB={ref,setDoc:fs.setDoc,fs,db};render();watchChat();
     fs.onSnapshot(ref,snap=>{
       if(!snap.exists()){fs.setDoc(ref,pack());lastSaved=pack();return;}
-      const d=snap.data();KEYS.forEach(k=>{if(d[k])S[k]=d[k];});lastSaved=pack();if(migrate()|migrateAdmin()){fs.setDoc(ref,pack());lastSaved=pack();}
+      const d=snap.data();KEYS.forEach(k=>{if(d[k]&&!(k==="tafel"&&tSaveT))S[k]=d[k];});lastSaved=pack();if(migrate()|migrateAdmin()){fs.setDoc(ref,pack());lastSaved=pack();}
       store.set(LS,JSON.stringify(S));setSync(true);render();
     },()=>setSync(false,"Fehler"));
   }catch(e){setSync(false,"Offline");}
@@ -1484,7 +1484,12 @@ function tafelTap(z,ti){const t=tafel().teams[ti];snap();const d=erase?-1:1;
   if(z==="h")t.h=Math.max(0,t.h+d);else if(z==="f")t.f=Math.max(0,t.f+d);else if(z==="z")t.z=Math.max(0,t.z+d);
   else if(z==="match")t.match=Math.max(0,t.match+d);else if(z==="breaks")t.breaks=Math.max(0,t.breaks+d);
   try{navigator.vibrate&&navigator.vibrate(8);}catch(e){}
-  tSave();}
+  render();tSaveSoon();}
+// Schnelles Tippen: nur die Anzeige sofort aktualisieren, gespeichert wird 700 ms nach dem letzten Strich (einmal für alle)
+let tSaveT=null;function tSaveSoon(){clearTimeout(tSaveT);tSaveT=setTimeout(()=>{tSaveT=null;tSave();},700);}
+function tFlush(){if(tSaveT){clearTimeout(tSaveT);tSaveT=null;tSave();}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")tFlush();});
+window.addEventListener("pagehide",tFlush);
 function pointsSheet(ti){
   const t=tafel().teams[ti];let val="",fac=1,neg=false;
   const d=sheet({title:esc(t.players.length?t.players.map(nm).join(" & "):t.name),right:"Eintragen",onRight:()=>{const n=parseInt(val||"0",10)*fac;if(!n){toast("Zahl eingeben");return;}addPoints(ti,neg?-n:n);closeSheet();toast((neg?"−":"+")+n+" eingetragen");},body:`
@@ -1513,8 +1518,13 @@ function closePartie(){const st=settle();const tf=tafel();
   draft=ex?structuredClone(ex):{id:uid("g"),date:today(),place:"",amounts:{}};draft.isNew=!ex;draft.fromTafel=true;
   Object.entries(st.pay).forEach(([id,a])=>{draft.amounts[id]=r2((draft.amounts[id]||0)+a);});
   drawDraft();toast(ex?"Zum heutigen Abend dazugezählt – prüfen & sichern":"Neuer Abend – Ort eingeben & sichern");}
+// Striche auf dem Z: pointerdown statt click – reagiert sofort und verliert bei schnellem Tippen keinen Strich
+let lastHitPD=0;
+document.addEventListener("pointerdown",e=>{const h=e.target.closest&&e.target.closest(".hit");if(!h||!h.closest("#view"))return;
+  if(e.pointerType==="mouse"&&e.button!==0)return;e.preventDefault();lastHitPD=Date.now();tafelTap(h.dataset.z,+h.dataset.t);},{passive:false});
 document.addEventListener("click",e=>{
-  const h=e.target.closest(".hit");if(h){tafelTap(h.dataset.z,+h.dataset.t);return;}
+  const h=e.target.closest(".hit");if(h){if(Date.now()-lastHitPD<1500)return;tafelTap(h.dataset.z,+h.dataset.t);return;}
+  tFlush();
   const b=e.target.closest("[data-target],[data-pts],[data-q],[data-match],[data-konter],[data-tool],[data-tname],[data-ttab],[data-berg],[data-sieg],[data-hid],[data-pen],[data-stc]");if(!b||!b.closest("#view"))return;
   if(b.dataset.hid){openHist(b.dataset.hid);return;}
   if(b.dataset.ttab){tafelTab=b.dataset.ttab;store.set("jaka_ttab",tafelTab);render();return;}
