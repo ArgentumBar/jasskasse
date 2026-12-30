@@ -43,6 +43,9 @@ button{font:inherit;color:inherit}
 .tt{font:700 34px Caveat,cursive;letter-spacing:.5px}
 .prog{height:4px;margin:2px 6px 0;border-radius:2px;background:rgba(244,241,232,.12);overflow:hidden}
 .prog i{display:block;height:100%;background:rgba(244,241,232,.7)}
+.vlbtn{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:12px 14px;margin:18px 0 6px;text-align:left;font-size:22px}
+.vlbtn .g{flex:1;display:flex;flex-direction:column}.vlbtn b{font-size:16px}.vlbtn small{font-size:12.5px;color:var(--ink2)}
+.vlhead h2{margin:8px 0 0;font-size:22px}.vlhead .lsub{margin-top:2px}
 .wmgo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;border-radius:16px;padding:13px 16px;margin:0 0 12px;background:linear-gradient(150deg,#2f5d4a,#1d3d30);color:#f4f1e8;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .wmgo b{font-size:18px}.wmgo span{font-size:13px;opacity:.8}.tsub{margin-top:-4px}
 body.wmode .top,body.wmode .tabs,body.wmode #testBanner{display:none!important}body.wmode{overflow:hidden;overscroll-behavior:none}
@@ -470,7 +473,7 @@ body.inchat main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 <nav class="tabs" id="tabs">
   <button data-v="rank" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Rangliste</button>
   <button data-v="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="11" height="15" rx="2"/><path d="M9 3.5h9.5a2 2 0 0 1 2 2V17"/></svg>Abende</button>
-  <button data-v="tafel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M6.5 8.5h11L6.5 15.5h11"/></svg>Tafel</button>
+  <button data-v="tafel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M6.5 8.5h11L6.5 15.5h11"/></svg>Jasstafel</button>
   <button data-v="photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17"/></svg>Bilder</button>
   <button data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 18.5V6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8.5L4 20z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>Chat</button>
 </nav>
@@ -603,7 +606,7 @@ function migrateAdmin(){if(!IS_ADMIN)return false;let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.4";let NEW_VERSION=null;
+const APP_VERSION="4.5";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -833,7 +836,7 @@ function settingsSheet(){
       <div class="setl"><span class="t">Schriftgrösse</span>${seg("size",[["n","Normal"],["l","Gross"],["xl","Sehr gross"]])}</div></div>
     <p class="gf">«Automatisch» folgt der Einstellung des Handys (hell am Tag, dunkel in der Nacht).</p>
     <div class="gh">Beim Öffnen</div>
-    <div class="grp setg"><div class="setl"><span class="t">Startseite</span>${seg("start",[["home","Home"],["rank","Rangliste"],["games","Abende"],["tafel","Tafel"],["chat","Chat"]])}</div></div>
+    <div class="grp setg"><div class="setl"><span class="t">Startseite</span>${seg("start",[["home","Home"],["rank","Rangliste"],["games","Abende"],["tafel","Jasstafel"],["chat","Chat"]])}</div></div>
     <div class="gh">Beim Jassen</div>
     <div class="grp"><div class="row"><span class="g"><span class="t">Bildschirm wach halten</span><span class="s">Solange die Tafel offen ist, geht das Display nicht aus</span></span><button class="tog ${PREF.wake?"on":""}" data-pw aria-label="Bildschirm wach halten"></button></div>
       <div class="row"><span class="g"><span class="t">Tisch-Modus</span><span class="s">Oberes Z steht auf dem Kopf – Handy in der Tischmitte</span></span><button class="tog ${tisch?"on":""}" data-pt aria-label="Tisch-Modus"></button></div></div>
@@ -844,8 +847,8 @@ function settingsSheet(){
     <div class="grp setg"><div class="setl"><span class="t">Standard-Zielpunktzahl</span><div class="seg setseg" data-ck="target">${[1000,2000,2500,3000,4000].map(n=>`<button data-cv="${n}" class="${CLUB.target===n?"on":""}">${fmt(n)}</button>`).join("")}</div>
         <span class="s setsub">Gilt für jede neue Tafel. Pro Spiel weiterhin oben auf der Tafel änderbar.</span></div>
       <div class="setl"><span class="t">Strichpreis</span><div class="stpr"><button data-pp="-0.5" aria-label="Strichpreis tiefer">−</button><b id="ppv">CHF ${fmt(S.tafel.strichPreis||2)}</b><button data-pp="0.5" aria-label="Strichpreis höher">+</button></div>
-        <span class="s setsub">Was jeder Spieler pro Strich des Gegners bezahlt. Gilt für die laufenden Stände und alle neuen Runden.</span></div>
-      <div class="setl"><span class="t">Reihenfolge in den Ständen</span><div class="seg setseg" data-ck="order"><button data-cv="club" class="${CLUB.order==="club"?"on":""}">Mitglieder-Liste</button><button data-cv="alpha" class="${CLUB.order==="alpha"?"on":""}">Alphabetisch</button></div></div></div>
+        <span class="s setsub">Was jeder Spieler pro Strich des Gegners bezahlt. Gilt für die laufende Resultate-Tafel und alle neuen Runden.</span></div>
+      <div class="setl"><span class="t">Reihenfolge in der Resultate-Tafel</span><div class="seg setseg" data-ck="order"><button data-cv="club" class="${CLUB.order==="club"?"on":""}">Mitglieder-Liste</button><button data-cv="alpha" class="${CLUB.order==="alpha"?"on":""}">Alphabetisch</button></div></div></div>
     <div class="grp" style="margin-top:12px"><div class="row"><span class="g"><span class="t">🚬 Raucher-Meldung</span><span class="s">«Achtung, es wird geraucht!» auf allen Handys, wenn ein Team den Berg bekommt</span></span><button class="tog ${CLUB.smoke?"on":""}" data-cs aria-label="Raucher-Meldung beim Berg"></button></div></div>
     <p class="gf">Club-Einstellungen ändern die App für alle Mitglieder und stehen im Änderungsprotokoll.</p>`});
   d.querySelectorAll("[data-ck]").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("[data-cv]");if(!b)return;const k=g.dataset.ck,v=k==="target"?+b.dataset.cv:b.dataset.cv;
@@ -945,7 +948,7 @@ home(){const b=balances(),st=stats("all");const gs=S.games.filter(g=>!g.arch&&!g
   </div>
   <div class="gh">Rubriken</div>
   <div class="hgrid">
-    ${tile("📊","Rangliste",'data-go="rank"')}${tile("🗂️","Abende",'data-go="games"')}${tile("🀄","Tafel & Stände",'data-go="tafel"')}
+    ${tile("📊","Rangliste",'data-go="rank"')}${tile("🗂️","Abende",'data-go="games"')}${tile("🀄","Jasstafel",'data-go="tafel"')}
     ${tile("🖼️","Bilder",'data-go="photos"')}${tile("💬",`Chat${unread?`<span class="tbadge">${unread}</span>`:""}`,'data-go="chat"')}${tile("👥","Spieler",'data-go="players"')}
     ${tile("💰","Kasse",'data-go="more"')}${tile("📜","Protokoll",'data-hact="log"')}${tile("⚙️","Einstellungen",'data-hact="settings"')}
     ${canAdmin()?tile("🔐","Admin",'data-go="admin"',"adm"):""}${tile("•••","Mehr",'data-go="more"')}
@@ -1178,7 +1181,7 @@ function openGame(id){if(histCache===null&&!online())watchHist();
     ${g.pics&&g.pics.length?`<div class="pgrid gpics">${g.pics.map(pid=>`<button class="pth" data-gpic="${pid}"><img alt="Bild vom Abend" data-th="${pid}"></button>`).join("")}</div>`:`<p class="gf" style="margin:0 4px 8px">Noch keine Bilder von diesem Abend.</p>`}
     <div class="tools gphact"><button data-gpicadd="${g.id}">＋ Bilder vom Abend hinzufügen</button></div>
     ${(()=>{const hs=g.arch||g.sonder?[]:gameHist(g);const own=g.sheet&&g.sheet.rounds&&g.sheet.rows&&g.sheet.rows.length;const rs=own?null:histSheet(g,hs);
-      return (own?`<div class="gh">Stände</div>${drawStaende(g.sheet,"view")}`:rs?`<div class="gh">Stände · aus der digitalen Tafel</div>${drawStaende(rs,"view")}<p class="gf">Aus den ${hs.length} übernommenen Runden der Z-Tafel zusammengesetzt.</p>`:"")
+      return (own?`<div class="gh">Resultate-Tafel</div>${drawStaende(g.sheet,"view")}`:rs?`<div class="gh">Resultate-Tafel · aus der digitalen Tafel</div>${drawStaende(rs,"view")}<p class="gf">Aus den ${hs.length} übernommenen Runden der Z-Tafel zusammengesetzt.</p>`:"")
         +(hs.length?`<div class="gh">🀄 Digitale Jasstafel · ${hs.length} ${hs.length===1?"Runde":"Runden"}</div>`+hs.map(h=>{const T=h.tafel.teams;return `<button class="ghr" data-hid="${esc(h.id)}"><span class="ghrt"><b>Runde ${h.round}</b> · ${esc(hTeam(T[0]))} <b class="num">${fmt(tTotal(T[0]))}</b> : <b class="num">${fmt(tTotal(T[1]))}</b> ${esc(hTeam(T[1]))}<small>Striche ${h.st.a} : ${h.st.b}${h.tafel.knecht?" · Knecht "+esc(nm(h.tafel.knecht)):""}</small></span><div class="slate hist ghs">${histSlate(h)}</div></button>`;}).join(""):"")
         +(histCache===null&&online()&&!g.arch&&!g.sonder?`<p class="gf" id="gHistLd">Digitale Tafel wird gesucht …</p>`:"");})()}`});
   d.querySelectorAll(".ghr[data-hid]").forEach(b=>b.onclick=()=>openHist(b.dataset.hid));
@@ -1423,9 +1426,10 @@ function settle(){const tf=tafel(),p=tf.strichPreis;
 function drawTafel(){
   const tf=tafel();const st=settle();const hasPlayers=tf.teams.every(t=>t.players.length);
   const nR=tf.sheet?tf.sheet.rounds:0;
-  const tabs=`<div class="seg ttabs"><button data-ttab="z" class="${tafelTab==="z"?"on":""}">Z-Tafel</button><button data-ttab="st" class="${tafelTab==="st"?"on":""}">Stände${nR?` · ${nR}`:""}</button><button data-ttab="hi" class="${tafelTab==="hi"?"on":""}">Historie</button></div>`;
-  if(tafelTab==="hi"){watchHist();return `${tabs}<p class="lsub tsub">Abbild jeder übernommenen Z-Tafel</p>${drawHist()}`;}
-  if(tafelTab==="st")return `${tabs}${drawStaende()}`;
+  const tabs=`<div class="seg ttabs"><button data-ttab="z" class="${tafelTab==="z"?"on":""}">Z-Tafel</button><button data-ttab="st" class="${tafelTab==="st"?"on":""}">Resultate-Tafel${nR?` · ${nR}`:""}</button></div>`;
+  const verlauf=`<button class="vlbtn" data-ttab="hi"><span>🕓</span><span class="g"><b>Verlauf</b><small>Abbild jeder übernommenen Z-Tafel</small></span>${CHEV}</button>`;
+  if(tafelTab==="hi"){watchHist();return `${tabs}<div class="vlhead"><button class="frback" data-ttab="z">‹ Z-Tafel</button><h2>🕓 Verlauf</h2><p class="lsub">Abbild jeder übernommenen Z-Tafel</p></div>${drawHist()}`;}
+  if(tafelTab==="st")return `${tabs}${drawStaende()}${verlauf}`;
   const kn=tf.knecht&&byId(tf.knecht)?tf.knecht:null;
   if(writeMode)return drawWrite(tf);
   return `${tabs}
@@ -1451,8 +1455,8 @@ function drawTafel(){
   </div>
   <div class="gh">Knecht</div>
   <div class="grp"><button class="row ind" data-tool="knecht">${kn?avatar(kn):'<span class="av" style="background:var(--card2);color:var(--ink2)">+</span>'}<span class="g"><span class="t">${kn?esc(nm(kn)):"Kein Knecht"}</span><span class="s">Spielt jeweils beim Team, das Trumpf macht. Zahlt am Schluss den Ø der Runde.</span></span>${CHEV}</button></div>
-  ${hasPlayers?(tafelDone(tf)?`<button class="btn p" data-tool="take">Resultat übernehmen → Stände</button>`:`<button class="btn" data-tool="take" aria-disabled="true" style="opacity:.55">Resultat übernehmen → Stände</button><p class="gf" style="text-align:center;margin-top:6px">Geht erst, wenn ein Team ${fmt(tf.target)} Punkte erreicht hat (noch ${fmt(Math.max(0,tf.target-Math.max(...tf.teams.map(tTotal))))} bis zum Ziel).</p>`):""}
-  <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links) +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>`;}
+  ${hasPlayers?(tafelDone(tf)?`<button class="btn p" data-tool="take">Resultat übernehmen → Resultate-Tafel</button>`:`<button class="btn" data-tool="take" aria-disabled="true" style="opacity:.55">Resultat übernehmen → Resultate-Tafel</button><p class="gf" style="text-align:center;margin-top:6px">Geht erst, wenn ein Team ${fmt(tf.target)} Punkte erreicht hat (noch ${fmt(Math.max(0,tf.target-Math.max(...tf.teams.map(tTotal))))} bis zum Ziel).</p>`):""}
+  <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links) +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>${verlauf}`;}
 // Schreibmodus: nur die Tafel, bildschirmfüllend. Alles andere bleibt im normalen Modus.
 let writeMode=false;const TARGETS=[1000,2000,2500,3000,4000];
 function drawWrite(tf){const done=tafelDone(tf)&&tf.teams.every(t=>t.players.length);
@@ -1525,7 +1529,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.tool==="stplayer"){addPlayerSheet();return;}
   if(b.dataset.pen!==undefined){view==="fotores"?fotoWho(+b.dataset.pen):penaltySheet(+b.dataset.pen);return;}
   if(b.dataset.tool==="stdel"){ask("Letzte Spalte (Runde "+curSheet().rounds+") löschen?","Löschen",()=>{const sh=curSheet();sh.rounds--;sh.rows.forEach(r=>r.c.pop());if(!sh.rounds)curSetSheet(null);curSave();});return;}
-  if(b.dataset.tool==="stclear"){ask("Alle Stände dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{curSetSheet(null);curSave();});return;}
+  if(b.dataset.tool==="stclear"){ask("Alle Resultate dieses Abends löschen? Das kann man nicht rückgängig machen.","Alles löschen",()=>{curSetSheet(null);curSave();});return;}
   if(b.dataset.target){snap();tafel().target=+b.dataset.target;tSave();}
   else if(b.dataset.pts)pointsSheet(+b.dataset.pts);
   else if(b.dataset.q){const i=+b.dataset.q,n=+b.dataset.n;if(n===20)stoeckSheet(i);else addPoints(i,n);}
@@ -1823,16 +1827,16 @@ function takeResult(){const tf=tafel();const st=settle();
   S.members.filter(m=>m.active).forEach(m=>{if(!col[m.id])col[m.id]="Ø";});
   const avgIds=Object.keys(col).filter(id=>col[id]==="Ø");
   const desc=tf.teams.map((t,i)=>`${t.players.map(nm).join(" & ")}: ${st.s[1-i].n} ${st.s[1-i].n===1?"Strich":"Striche"}`).join("\n")+(avgIds.length?`\nØ Schnitt: ${avgIds.map(id=>nm(id)+(id===tf.knecht?" (Knecht)":"")).join(", ")}`:"");
-  ask(`Resultat als neue Spalte in die Stände übernehmen?\n${desc}\nDanach wird die Z-Tafel für die nächste Runde geleert.`,"Übernehmen",()=>{
+  ask(`Resultat als neue Spalte in die Resultate-Tafel übernehmen?\n${desc}\nDanach wird die Z-Tafel für die nächste Runde geleert.`,"Übernehmen",()=>{
     snap();if(!tf.sheet)tf.sheet={rounds:0,rows:[],date:today(),place:""};const sh=tf.sheet;
     saveHist({round:sh.rounds+1,date:sh.date||today(),place:sh.place||"",col,st:{a:st.s[0].n,b:st.s[1].n},tafel:JSON.parse(JSON.stringify(tf,(k,v)=>k==="sheet"?undefined:v))});
     Object.keys(col).forEach(id=>{if(!sh.rows.find(r=>r.id===id))sh.rows.push({id,name:nm(id),c:Array(sh.rounds).fill(""),w:""});});
     sortRows(sh);
     sh.rounds++;sh.rows.forEach(r=>r.c.push(col[r.id]||""));
-    resetTafel();tafelTab="st";store.set("jaka_ttab","st");tSave();toast(`Runde ${sh.rounds} in die Stände übernommen ✓`);});}
+    resetTafel();tafelTab="st";store.set("jaka_ttab","st");tSave();toast(`Runde ${sh.rounds} in die Resultate-Tafel übernommen ✓`);});}
 function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==="foto",VIEW=mode==="view";
-  if(!sh||!sh.rounds)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Stände</b><br>Ihr könnt die Stände direkt hier von Hand führen. Oder ihr spielt auf der Z-Tafel und übernehmt jede fertige Runde mit «Resultat übernehmen».</p>
-    <button class="btn p" data-tool="stnew">Stände von Hand beginnen</button><button class="btn" data-ttab="z" style="margin-top:8px">Zur Z-Tafel</button></div>`;
+  if(!sh||!sh.rounds)return `<div class="empty-st">${suitRow(28)}<p><b>Noch keine Resultate</b><br>Ihr könnt die Resultate-Tafel direkt hier von Hand führen. Oder ihr spielt auf der Z-Tafel und übernehmt jede fertige Runde mit «Resultat übernehmen».</p>
+    <button class="btn p" data-tool="stnew">Resultate von Hand beginnen</button><button class="btn" data-ttab="z" style="margin-top:8px">Zur Z-Tafel</button></div>`;
   const c=calcSheet(sh);const R=sh.rounds;
   // Bester (am wenigsten) und Letzter (am meisten) des Abends hervorheben
   const pl=c.out.map((o,i)=>({o,i})).filter(x=>x.o.played&&byId(sh.rows[x.i].id));
@@ -1845,7 +1849,7 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
 `}${(()=>{if(VIEW||FOTO||!sh.photo&&!(sh.photoLocal&&stPhotoMem.local))return "";const src=stPhotoSrc(sh);const hide=store.get("jaka_stphoto")==="0";
       return `<div class="stph${hide?" off":""}"><div class="stphh"><span>📷 Tafel-Foto</span><button data-tool="stphtog">${hide?"Einblenden":"Ausblenden"}</button></div>${hide?"":src?`<img src="${src}" data-tool="stphoto" alt="Tafel-Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`:`<div class="stphl">Foto wird geladen …</div>`}</div>`;})()}
     ${slate}
-      <div class="sthead"><span class="stt">Stände</span><span class="stsub">${esc(sh.place||"")}${sh.place?" · ":""}${R} ${R===1?"Runde":"Runden"}</span></div>
+      <div class="sthead"><span class="stt">Resultate-Tafel</span><span class="stsub">${esc(sh.place||"")}${sh.place?" · ":""}${R} ${R===1?"Runde":"Runden"}</span></div>
       <div class="stscroll"><table class="stb">
         <thead><tr><th class="nm"></th>${Array.from({length:R},(_,r)=>`<th class="rc">R${r+1}<small>Ø ${avgChf(c,r)}</small></th>`).join("")}<th class="chf">CHF</th></tr></thead>
         <tbody>${sh.rows.map((row,i)=>{const o=c.out[i];const guest=!byId(row.id);const best=!guest&&o.played&&lo!=null&&lo!==hi&&o.chf===lo,worst=!guest&&o.played&&hi!=null&&lo!==hi&&o.chf===hi;
@@ -1873,7 +1877,7 @@ document.addEventListener("focusout",e=>{const x=e.target;if(x&&(x.id==="customF
 document.addEventListener("change",e=>{const x=e.target;if(x.id==="customFrom"||x.id==="rankFrom"){if(x.value){pendDate[x.id]=x.value;if(document.activeElement!==x)x.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));}return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
-function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
+function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch keine Resultate");return;}
   if(!(sh.place||"").trim()){toast("Bitte Ort eingeben");return;}
   const c=calcSheet(sh);const amounts={};c.out.forEach((o,i)=>{const row=sh.rows[i];if(o.played&&row.id&&byId(row.id))amounts[row.id]=o.chf;});
   if(!Object.keys(amounts).length){toast("Noch keine Striche");return;}
@@ -1881,7 +1885,7 @@ function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch k
     const pen={};sh.rows.forEach(r=>{if(r.id&&byId(r.id)&&r.pen)pen[r.id]=r.pen;});
     S.games.push(avgFill({id:uid("g"),date:sh.date||today(),place:sh.place.trim(),amounts,...(Object.keys(pen).length?{pen}:{}),sheet:{rounds:sh.rounds,rows:sh.rows.map(r=>({id:byId(r.id)?r.id:null,name:r.name,c:r.c,w:r.w||"",...(r.pen?{pen:r.pen}:{})})),wt:sh.wt||""},source:sh.photo?"foto":"tafel",photo:sh.photo||null}));
     if(sh.photo&&online()){try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",sh.photo),{res:true}).catch(()=>{});}catch(e){}}
-    S.tafel.sheet=null;S.tafel.knecht=null;tafelTab="z";store.set("jaka_ttab","z");view="rank";save();toast("Finales Ergebnis übernommen – in den Ständen ✓");}));}
+    S.tafel.sheet=null;S.tafel.knecht=null;tafelTab="z";store.set("jaka_ttab","z");view="rank";save();toast("Finales Ergebnis übernommen ✓");}));}
 
 
 
@@ -2145,7 +2149,7 @@ function drawFotoRes(){const fd=fotoDraft;if(!fd||!fd.sh){view="photos";return V
     ${fotoAI.busy?`<div class="aist busy"><span class="spin"></span><b>Lese die Tafel …</b><span class="s">Das dauert meist 5–20 Sekunden.</span></div>`:fotoAI.note?`<div class="aist ${fotoAI.ok?"ok":"bad"}">${fotoAI.note}</div>`:""}
     ${fotoAssignCard(fd.sh)}
     ${drawStaende(fd.sh,"foto")}`;}
-function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
+function finalFoto(){const fd=fotoDraft,sh=fd&&fd.sh;if(!sh||!sh.rounds){toast("Noch keine Resultate");return;}
   if(sh.rows.some(r=>r.ask)){toast("Zuerst oben alle Namen zuordnen");document.querySelector(".asg")?.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(!(sh.place||"").trim()){toast("Bitte Ort eingeben");return;}
   const c=calcSheet(sh);const amounts={};c.out.forEach((o,i)=>{const row=sh.rows[i];if(o.played&&byId(row.id))amounts[row.id]=o.chf;});
