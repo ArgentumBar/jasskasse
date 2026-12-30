@@ -301,6 +301,10 @@ html[data-size=l] #view,html[data-size=l] .sheet .bd{zoom:1.12}html[data-size=xl
 .asgc button.on{background:var(--tint);color:#fff}.asgc button.g{color:var(--ink2)}
 .stview{margin-bottom:6px}.stview .tcell,.stview .pname{pointer-events:none}
 .adk{margin-bottom:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.adk .kpi:not(.main) b{font-size:17px}.admgrp .t{font-weight:600}
+details.arch{background:var(--card);border-radius:14px;margin:0 0 10px;overflow:hidden}details.arch summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}details.arch summary::-webkit-details-marker{display:none}
+details.arch summary .g{flex:1;min-width:0}details.arch summary .t{display:block;font-weight:600}details.arch summary .s{display:block;font-size:13px;color:var(--ink2)}details.arch summary::after{content:"›";font-size:22px;color:var(--ink3);transition:transform .2s}details.arch[open] summary::after{transform:rotate(90deg)}
+details.arch .grp{margin:0;border-radius:0;border-top:.5px solid var(--sep)}
+.gnta{width:100%;min-height:160px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:12px;resize:vertical}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -522,6 +526,21 @@ const LS="jaka_v1",LSCFG="jaka_fb",KEYS=["config","members","games","payments","
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let S=null;try{S=JSON.parse(store.get(LS)||"null")}catch(e){}
 if(!S)S=structuredClone(SEED);
+/* Archiv: frühere Register «Ständ …» aus der Google-Liste (2004 bis Juli 2022). Die Daten stehen NICHT im (öffentlichen)
+   App-Code, sondern werden einmalig von einem Admin als Datei importiert und liegen danach nur in der geschützten Datenbank.
+   Zählt nicht für die Kasse und (Standard) nicht für die Rangliste. */
+const ARCH_PERIODS=["JaKa 2020–2022","JaKa weekend Juli 2019","JaKa weekend Mai 2018","ab 2011 (Philli)","ab 2008 (Cancun)","2004–2007"];
+function importArchiv(){if(!canAdmin())return;const inp=document.createElement("input");inp.type="file";inp.accept=".json,application/json";
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;let j;try{j=JSON.parse(await f.text());}catch(e){toast("Datei ist kein gültiges Archiv");return;}
+    const L=j&&j.typ==="jasskasse-archiv"&&Array.isArray(j.abende)?j.abende:null;
+    if(!L||!L.every(g=>/^ar\d+$/.test(g.id)&&/^\d{4}-\d{2}-\d{2}$/.test(g.date)&&g.amounts&&typeof g.amounts==="object"&&g.arch)){toast("Datei ist kein gültiges Archiv");return;}
+    const have=new Set(S.games.map(g=>g.id));const neu=L.filter(g=>!have.has(g.id));
+    if(!neu.length){toast("Archiv ist schon vollständig importiert");return;}
+    ask(`Archiv importieren?\n${neu.length} Einträge aus den früheren Registern «Ständ …» (${[...new Set(neu.map(g=>g.arch))].length} Perioden).\nSie zählen nicht für die Kasse und nicht für die offizielle Rangliste.`,"Importieren",()=>{
+      if(!S.members.some(m=>m.id==="skilli"))S.members.push({id:"skilli",name:"Skilli",active:false,carry:0,ex:true});
+      neu.forEach(g=>S.games.push({id:g.id,date:g.date,place:String(g.place||"").slice(0,120),amounts:g.amounts,arch:String(g.arch).slice(0,60),...(g.pen?{pen:g.pen}:{}),...(g.note?{note:String(g.note).slice(0,1000)}:{}),...(g.pnote?{pnote:g.pnote.map(x=>String(x).slice(0,300))}:{}),...(g.sonder?{sonder:true}:{})}));
+      save();toast(`Archiv importiert: ${neu.length} Einträge ✓`);});};
+  inp.click();}
 function migrate(){let ch=false;
   if(!S.config.mig1){const c=S.members.find(m=>m.id==="cler");if(c){c.active=false;c.passiveSince="2025-12-01";
     S.games.forEach(g=>{if(g.date>=c.passiveSince&&g.amounts.cler===0)g.amounts.cler=null;});}S.config.mig1=true;ch=true;}
@@ -535,7 +554,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.6.3";let NEW_VERSION=null;
+const APP_VERSION="3.7";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -635,12 +654,13 @@ function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());con
 
 /* Statistik für einen Zeitraum (Jahr oder alle) */
 let yearSel="all";
-function years(){return [...new Set(S.games.filter(g=>g.date>=rankFrom()).map(g=>g.date.slice(0,4)))].sort().reverse();}
+function years(){return [...new Set(S.games.filter(g=>g.date>=rankFrom()&&!g.sonder&&(!g.arch||rankFrom()<"2022-07-28")).map(g=>g.date.slice(0,4)))].sort().reverse();}
 // Ab wann die offizielle Rangliste zählt (Admin-Einstellung). Die Kasse rechnet immer mit allen Abenden.
 const rankFrom=()=>(S.config&&S.config.rankFrom)||"2022-08-01";
 const smon=d=>{const[y,m]=d.split("-");return ["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sept.","Okt.","Nov.","Dez."][+m-1]+" "+y;};
 function stats(y=yearSel){
-  const gs=S.games.filter(g=>g.date>=rankFrom()&&(y==="all"||g.date.startsWith(y)));
+  // Archiv zählt nur, wenn die Rangliste bewusst früher beginnt; Sonderbuchungen (Eintritt, Pauschalen) nie
+  const gs=S.games.filter(g=>g.date>=rankFrom()&&!g.sonder&&(!g.arch||rankFrom()<"2022-07-28")&&(y==="all"||g.date.startsWith(y)));
   const res={};S.members.forEach(m=>res[m.id]={m,lost:0,n:0,max:0,min:null,wins:0,laterns:0});
   gs.forEach(g=>{const p=played(g);if(!p.length)return;
     const mx=Math.max(...p.map(x=>x[1])),mn=Math.min(...p.map(x=>x[1]));
@@ -653,7 +673,7 @@ function stats(y=yearSel){
 }
 const canAdmin=()=>IS_ADMIN||!ME; // ohne Anmeldung (Testversion) ist alles offen
 function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
-  const b=balances();const ms=[...S.members].sort((x,y)=>(y.active-x.active)||x.name.localeCompare(y.name));
+  const b=balances();const ms=S.members.filter(m=>!m.ex).sort((x,y)=>(y.active-x.active)||x.name.localeCompare(y.name));
   const lastPay=id=>{const p=S.payments.filter(x=>x.member===id&&x.kind!=="korr").sort((a,b)=>b.date.localeCompare(a.date))[0];return p?`zuletzt ${chf2(p.amount)} am ${fdate(p.date)}`:"noch keine Einzahlung";};
   return `<div class="frtop"><button class="frback" data-act="adminback">‹ Mehr</button></div>
   <h1 class="lt">Admin-Bereich</h1><p class="lsub">Kasse und Konten der Mitglieder führen</p>
@@ -670,6 +690,8 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
     <button class="row" data-act="payments"><span class="g t">Einzahlungen</span><span class="v v2">${S.payments.length} · ${chf2(b.paid)}</span>${CHEV}</button>
     <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length} · ${chf2(b.exp)}</span>${CHEV}</button>
     <button class="row" data-act="cfg"><span class="g"><span class="t">Kontostand &amp; Periode</span><span class="s">${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
+  <div class="gh">Archiv</div>
+  <div class="grp"><button class="row" data-act="archimp"><span class="g"><span class="t">📜 Archiv importieren</span><span class="s">${S.games.some(g=>g.arch)?S.games.filter(g=>g.arch).length+" Einträge importiert":"Datei «archiv.json» der früheren Register wählen"}</span></span>${CHEV}</button></div>
   <div class="gh">Rangliste</div>
   <div class="grp setg"><div class="setl"><span class="t">Offizielle Rangliste zählt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Rangliste zählt ab"></label>
     <span class="s setsub">Ältere Abende bleiben gespeichert und zählen weiter für die Kasse, aber nicht für Rangliste, Podest und Statistik.</span></div></div>
@@ -710,7 +732,7 @@ function paidAdjust(id){const m=byId(id);const cur=balances().r[id].paid;
   d.querySelector("#pa0").onclick=()=>go(0);}
 function balances(){
   const r={};S.members.forEach(m=>r[m.id]={m,lost:0,paid:0});
-  S.games.forEach(g=>played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;}));
+  S.games.forEach(g=>{if(g.arch)return;played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;});});
   S.payments.forEach(p=>{if(r[p.member])r[p.member].paid+=p.amount;});
   Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.saldo=r2((x.m.carry||0)+x.lost-x.paid);});
   const paid=r2(S.payments.filter(p=>p.kind!=="korr").reduce((s,p)=>s+p.amount,0)),exp=r2(S.expenses.reduce((s,e)=>s+e.amount,0));
@@ -793,6 +815,13 @@ function render(){
   if(view==="chat")drawChatList(true);
   updWake();
 }
+// Archiv der früheren Register, je Periode aufklappbar
+function drawArchiv(){const A=S.games.filter(x=>x.arch);if(!A.length)return "";
+  const per=[...new Set([...ARCH_PERIODS,...A.map(x=>x.arch)])].filter(p=>A.some(x=>x.arch===p));
+  return `<div class="gh" style="margin-top:26px">📜 Archiv · frühere Listen</div><p class="gf" style="margin:-2px 4px 10px">Aus den Registern «Ständ …» der alten Liste. Zählt nicht für die Kasse und nicht für die offizielle Rangliste.</p>
+  ${per.map(p=>{const L=A.filter(x=>x.arch===p).sort((a,b)=>b.date.localeCompare(a.date));const tot=L.reduce((s,x)=>s+gTotal(x),0);
+    return `<details class="arch"><summary><span class="g"><span class="t">${esc(p)}</span><span class="s">${L.length} Einträge · ${fdate(L[L.length-1].date)} – ${fdate(L[0].date)}</span></span><span class="v num">${chf(tot)}</span></summary>
+    <div class="grp">${L.map(x=>`<button class="row" data-game="${x.id}"><span class="cal"><i>${MON[+x.date.slice(5,7)-1].replace(".","")}</i><b>${+x.date.slice(8,10)}</b></span><span class="g"><span class="t">${esc(x.place)}${x.sonder?' <span class="tag">Sonder</span>':""}</span><span class="s">${x.date.slice(0,4)} · ${played(x).length} Spieler${x.note||x.pnote?" · 📝":""}</span></span><span class="v num">${chf(gTotal(x))}</span>${CHEV}</button>`).join("")}</div></details>`;}).join("")}`;}
 function yearSeg(){
   const ys=years();if(yearSel!=="all"&&!ys.includes(yearSel))yearSel="all";
   return `<div class="seg">${[["all","Seit "+rankFrom().slice(0,4)],...ys.map(y=>[y,y])].map(([k,l])=>`<button data-year="${k}" class="${yearSel===k?"on":""}">${l}</button>`).join("")}</div>`;
@@ -870,19 +899,19 @@ rank(){
   </div>`:""}`;
 },
 games(){
-  const g=sortedGames().filter(x=>yearSel==="all"||x.date.startsWith(yearSel));
-  let out=`<h1 class="lt">Jassabende</h1>${suitRow(24)}<p class="lsub">${S.games.length} Abende erfasst</p><div class="tools" style="margin:0 0 14px"><button data-pact="rec">📋 Resultat erfassen</button><button data-pact="recfoto">📷 Von Tafel-Foto</button></div>${yearSeg()}`;
+  const g=sortedGames().filter(x=>!x.arch&&(yearSel==="all"||x.date.startsWith(yearSel)));const nArch=S.games.filter(x=>x.arch).length;
+  let out=`<h1 class="lt">Jassabende</h1>${suitRow(24)}<p class="lsub">${S.games.length-nArch} Abende erfasst${nArch?` · ${nArch} im Archiv`:""}</p><div class="tools" style="margin:0 0 14px"><button data-pact="rec">📋 Resultat erfassen</button><button data-pact="recfoto">📷 Von Tafel-Foto</button></div>${yearSeg()}`;
   if(!g.length)return out+`<div class="empty">Noch kein Jassabend. Tippe auf + um einen zu erfassen.</div>`;
   const byY={};g.forEach(x=>(byY[x.date.slice(0,4)]??=[]).push(x));
   return out+Object.entries(byY).sort((a,b)=>b[0].localeCompare(a[0])).map(([y,list])=>`<div class="gh">${y}</div><div class="grp">${list.map(x=>`
     <button class="row" data-game="${x.id}"><span class="cal"><i>${MON[+x.date.slice(5,7)-1].replace(".","")}</i><b>${+x.date.slice(8,10)}</b></span><span class="g"><span class="t">${esc(x.place)}</span><span class="s">${played(x).length} Spieler · 🏮 ${loserIds(x).length>3?"alle gleich":loserIds(x).map(nm).map(esc).join(", ")}</span></span>
-    <span class="v num">${chf(gTotal(x))}</span>${CHEV}</button>`).join("")}</div>`).join("");
+    <span class="v num">${chf(gTotal(x))}</span>${CHEV}</button>`).join("")}</div>`).join("")+drawArchiv();
 },
 players(){
   const st=stats("all");const rows=[...st.rows].sort((a,b)=>(b.m.active-a.m.active)||a.m.name.localeCompare(b.m.name));
-  return `<h1 class="lt">Spieler</h1><p class="lsub">${S.members.filter(m=>m.active).length} aktiv · ${S.members.filter(m=>!m.active).length} passiv</p>
+  return `<h1 class="lt">Spieler</h1><p class="lsub">${S.members.filter(m=>m.active).length} aktiv · ${S.members.filter(m=>!m.active&&!m.ex).length} passiv${S.members.some(m=>m.ex)?" · "+S.members.filter(m=>m.ex).length+" ehemalig":""}</p>
   <div class="grp">${rows.map(r=>`<button class="row ind" data-player="${r.m.id}">${avatar(r.m.id)}
-    <span class="g"><span class="t">${esc(r.m.name)}${r.m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${ab(r.n)} · Ø ${fmt1(r.avg)}</span></span>
+    <span class="g"><span class="t">${esc(r.m.name)}${r.m.active?"":`<span class="tag">${r.m.ex?"ehemalig":"passiv"}</span>`}</span><span class="s">${ab(r.n)} · Ø ${fmt1(r.avg)}</span></span>
     <span class="v num v2">${chf(r.lost)}</span>${CHEV}</button>`).join("")}</div>
   <button class="btn" data-act="newMember">Spieler hinzufügen</button>`;
 },
@@ -944,6 +973,11 @@ function ask(msg,label,fn){
 
 /* ---- Jassabend ---- */
 let draft=null;
+// Notiz zu einem Abend (alle Mitglieder dürfen; steht im Änderungsprotokoll)
+function noteSheet(id){const g=S.games.find(x=>x.id===id);if(!g)return;
+  const d=sheet({title:"Notiz",left:"Abbrechen",right:"Sichern",onRight:()=>{const v=d.querySelector("#gnT").value.trim().slice(0,1000);requirePin(()=>{const x=S.games.find(y=>y.id===id);if(!x)return;if(v)x.note=v;else delete x.note;save();toast("Notiz gesichert ✓");openGame(id);});},body:`
+    <p class="gf" style="margin-top:0">${esc(g.place)} · ${fdate(g.date)}</p>
+    <textarea id="gnT" class="gnta" maxlength="1000" placeholder="z.B. Penalty, Besonderheiten, wer gefehlt hat …">${esc(g.note||"")}</textarea>`});setTimeout(()=>d.querySelector("#gnT").focus(),250);}
 function editGame(id){
   const g=id?S.games.find(x=>x.id===id):null;
   draft=g?structuredClone(g):{id:uid("g"),date:today(),place:"",amounts:Object.fromEntries(S.members.filter(m=>m.active).map(m=>[m.id,0]))};
@@ -959,7 +993,7 @@ function drawDraft(keepScroll){
     </div>
     <div class="chips">${places.map(p=>`<button data-place="${esc(p)}">${esc(p)}</button>`).join("")}</div>
     <div class="gh">Verloren pro Spieler (CHF)</div>
-    <div class="grp">${S.members.map(m=>{const on=draft.amounts[m.id]!=null;return `
+    <div class="grp">${S.members.filter(m=>!m.ex||draft.amounts[m.id]!=null).map(m=>{const on=draft.amounts[m.id]!=null;return `
       <div class="row ind">${avatar(m.id)}<span class="g t" style="${on?"":"color:var(--ink3)"}">${esc(m.name)}</span>
       ${on?`<span class="stp"><button data-bump="${m.id}" data-d="-1" aria-label="weniger">−</button><input inputmode="decimal" data-amt="${m.id}" value="${draft.amounts[m.id]}"><button data-bump="${m.id}" data-d="1" aria-label="mehr">+</button></span>`:""}
       <button class="tog ${on?"on":""}" data-tog="${m.id}" aria-label="${esc(m.name)} war dabei"></button></div>`;}).join("")}</div>
@@ -979,7 +1013,8 @@ function drawDraft(keepScroll){
 function saveGame(){
   if(!draft.place.trim()){toast("Bitte Ort eingeben");return;}
   if(!Object.keys(draft.amounts).length){toast("Mindestens ein Spieler");return;}
-  const g={id:draft.id,date:draft.date,place:draft.place.trim(),amounts:draft.amounts};
+  const old=S.games.find(x=>x.id===draft.id)||{};const g={...old,id:draft.id,date:draft.date,place:draft.place.trim(),amounts:draft.amounts};
+  if(draft.note!=null){const n=String(draft.note).trim();if(n)g.note=n;else delete g.note;}
   const i=S.games.findIndex(x=>x.id===g.id);if(i>=0)S.games[i]=g;else S.games.push(g);
   if(draft.fromTafel){resetTafel();view="rank";}
   closeSheet();save();toast("Gesichert ✓");
@@ -987,7 +1022,7 @@ function saveGame(){
 function openGame(id){
   // Beste (am wenigsten verloren) zuoberst. Gleiche Beträge = gleicher Rang.
   const g=S.games.find(x=>x.id===id);const p=played(g).sort((a,b)=>a[1]-b[1]||nm(a[0]).localeCompare(nm(b[0])));const max=Math.max(...p.map(x=>x[1]),1);
-  const allSame=p.length<2||p[0][1]===p[p.length-1][1];const worst=p.length?p[p.length-1][1]:0;
+  const allSame=!!g.sonder||p.length<2||p[0][1]===p[p.length-1][1]; // Sonderbuchungen (Busse, Eintritt …) ohne Podestconst worst=p.length?p[p.length-1][1]:0;
   const rank=a=>1+p.filter(x=>x[1]<a).length;
   const metal=a=>{if(allSame)return null;return ["gold","silver","bronze","black"][rank(a)-1]||null;};
   const ML={gold:"Gold",silver:"Silber",bronze:"Bronze",black:"Schwarz"};
@@ -995,10 +1030,16 @@ function openGame(id){
   const holzIdx=i=>!allSame&&rank(p[i][1])>=p.length-3&&!metal(p[i][1]); // Gleichstand = gleiches Schicksal
   const d=sheet({title:fdate(g.date),left:"Schliessen",right:"Bearbeiten",onRight:()=>editGame(id),body:`
     <h1 class="lt" style="margin-top:4px">${esc(g.place)}</h1><p class="lsub">${p.length} Spieler · total ${chf(gTotal(g))}</p>
-    ${allSame?`<p class="gf" style="margin:-6px 4px 10px">Alle haben gleich viel bezahlt, heute gibt es keine Könige.</p>`:""}
+    ${g.sonder?`<p class="gf" style="margin:-6px 4px 10px">Sonderbuchung (Busse, Penalty, Eintritt oder Pauschale) – kein Jassabend.</p>`:allSame?`<p class="gf" style="margin:-6px 4px 10px">Alle haben gleich viel bezahlt, heute gibt es keine Könige.</p>`:""}
     <div class="grp">${p.map(([pid,a],i)=>{const mt=metal(a),hz=holzIdx(i);return `<div class="row ind${hz?" holzrow":""}">${mt?`<span class="kmini ${mt}"><img src="data:image/webp;base64,${KING[mt]}" alt="König in ${ML[mt]}"><span class="pav">${avatar(pid)}</span></span>`:hz?holzAv(pid):avatar(pid)}<span class="g"><span class="t">${rank(a)}. ${esc(nm(pid))}${g.pen&&g.pen[pid]?`<sup class="pen">+${fmt(g.pen[pid])}</sup>`:""}${!allSame&&a===worst?" 🏮":""}</span>${hz?'<span class="holz">Holzklasse</span>':""}<span class="meter"><i style="width:${a/max*100}%"></i></span></span><span class="v num">${chf(a)}</span></div>`;}).join("")}</div>
+    <div class="gh">📝 Notizen</div>
+    <div class="grp gnote">${g.note?`<div class="row"><span class="t" style="white-space:pre-line">${esc(g.note)}</span></div>`:""}${g.pen&&g.arch?`<div class="row"><span class="g"><span class="t">Penalty / Busse</span><span class="s">${Object.entries(g.pen).map(([k,v])=>esc(nm(k))+" "+chf(v)).join(" · ")} (im Betrag enthalten)</span></span></div>`:""}
+      ${g.pnote&&g.pnote.length?`<div class="row"><span class="g"><span class="t">Abschluss der Periode «${esc(g.arch||"")}»</span><span class="s" style="white-space:pre-line">${g.pnote.map(esc).join("\n")}</span></span></div>`:""}
+      <button class="row" data-gnote="${g.id}"><span class="g t" style="color:var(--tint)">${g.note?"Notiz bearbeiten":"＋ Notiz hinzufügen"}</span></button></div>
+    ${g.arch?`<p class="gf">Archiv: ${esc(g.arch)} · zählt nicht für die Kasse.</p>`:""}
     ${g.photo?`<div class="gh">📷 Jasstafel</div><div class="stph gph"><div class="stphl" id="gPh">Foto wird geladen …</div></div>`:""}
     ${g.sheet&&g.sheet.rounds&&g.sheet.rows&&g.sheet.rows.length?`<div class="gh">Stände</div>${drawStaende(g.sheet,"view")}`:""}`});
+  const nb=d.querySelector("[data-gnote]");if(nb)nb.onclick=()=>noteSheet(g.id);
   if(g.photo){const box=d.querySelector(".gph");const show=src=>{if(!src||!box)return;box.innerHTML=`<img src="${src}" alt="Jasstafel als Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`;box.querySelector("img").onclick=()=>showPhotoViewer(src);};
     const th=stPhotoMem[g.photo]||((photoCache.res||[]).find(x=>x.id===g.photo)||{}).thumb;if(th)show(th);
     if(!stPhotoMem[g.photo]&&online()){const {fs,db}=FB;fs.getDoc(fs.doc(db,"photofull",g.photo)).then(s=>{if(s.exists()){stPhotoMem[g.photo]=s.data().data;show(stPhotoMem[g.photo]);}else if(!th&&box)box.innerHTML='<div class="stphl">Foto nicht mehr vorhanden</div>';}).catch(()=>{if(!th&&box)box.innerHTML='<div class="stphl">Foto konnte nicht geladen werden</div>';});}
@@ -1013,7 +1054,7 @@ function openPlayer(id){
   const ys=years().map(y=>({y,r:stats(y).rows.find(r=>r.m.id===id)})).filter(x=>x.r.n);
   sheet({title:"",left:"Schliessen",right:"Bearbeiten",onRight:()=>editMember(id),body:`
     <div style="text-align:center;margin:4px 0 18px">${avatar(id).replace('class="av"','class="av" style="width:72px;height:72px;font-size:30px;margin:0 auto 10px;background:'+color(id)+'"')}
-      <h1 class="lt" style="margin:0">${esc(m.name)}</h1><p class="lsub" style="margin:2px 0 0">${m.active?"Aktives Mitglied":"Passivmitglied"+(m.passiveSince?" seit "+fmon(m.passiveSince):"")+" · nicht in der Wertung"}</p></div>
+      <h1 class="lt" style="margin:0">${esc(m.name)}</h1><p class="lsub" style="margin:2px 0 0">${m.active?"Aktives Mitglied":m.ex?"Ehemaliges Mitglied (nur im Archiv)":"Passivmitglied"+(m.passiveSince?" seit "+fmon(m.passiveSince):"")+" · nicht in der Wertung"}</p></div>
     <div class="kpis">
       <div class="kpi main"><b class="num">${chf(all.lost)}</b><span>verloren seit ${smon(rankFrom())}</span></div>
       <div class="kpi"><b class="num">${all.n}</b><span>Abende</span></div>
@@ -1051,7 +1092,7 @@ function editPayment(mid,pid){if(pid&&(S.payments.find(x=>x.id===pid)||{}).kind=
     const o={id:p.id,member:$("#pM").value,date:$("#pD").value,amount:r2(a)};
     const i=S.payments.findIndex(x=>x.id===o.id);if(i>=0)S.payments[i]=o;else S.payments.push(o);closeSheet();save();toast("Gesichert ✓");},body:`
     <div class="grp" style="margin-top:6px">
-      <label class="row"><span class="t">Spieler</span><select class="in" id="pM" style="direction:rtl">${S.members.map(m=>`<option value="${m.id}" ${m.id===p.member?"selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+      <label class="row"><span class="t">Spieler</span><select class="in" id="pM" style="direction:rtl">${S.members.filter(m=>!m.ex||m.id===p.member).map(m=>`<option value="${m.id}" ${m.id===p.member?"selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
       <label class="row"><span class="t">Datum</span><input class="in" type="date" id="pD" value="${p.date}"></label>
       <label class="row"><span class="t">Betrag CHF</span><input class="in" id="pA" inputmode="decimal" value="${p.amount}" placeholder="0.00"></label>
     </div>${pid?'<button class="btn d" id="pDel">Einzahlung löschen</button>':""}`});
@@ -1344,7 +1385,7 @@ const ACC_DOMAIN="jasskasse.invalid";
 const accEmail=id=>`${id}@${ACC_DOMAIN}`;
 const ADMIN_IDS=["stivo","mitch","fare"]; // Stivo, Hatsch, Fare
 const memberFromEmail=em=>{const id=String(em||"").split("@")[0];return S.members.find(m=>m.id===id)||null;};
-const nickOptions=cur=>{const ms=[...S.members].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
+const nickOptions=cur=>{const ms=S.members.filter(m=>!m.ex).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));
   return `<option value="" disabled ${cur?"":"selected"}>Mitglied wählen …</option>`+ms.map(m=>`<option value="${esc(m.name)}" ${cur===m.name?"selected":""}>${esc(m.name)}${m.active?"":" (passiv)"}</option>`).join("");};
 // Club-Passwort nur als SHA-256-Prüfsumme im Code. Gemeinsames Türschloss, kein starker Schutz.
 // Schreibrechte auf die Stände regeln die Firestore-Regeln: nur users/{uid}.admin == true.
@@ -1668,8 +1709,10 @@ function diffById(a,b,label,describe,changes){const A=Object.fromEntries((a||[])
   Object.keys(A).forEach(id=>{if(!B[id])out.push({k:label,t:`${label} gelöscht: ${describe(A[id])}`});});return out;}
 function diffLog(a,b){return diffLog0(a,b).map(e=>/^Einzahlung hinzugefügt: Korrektur/.test(e.t)?{k:"Korrektur",t:e.t.replace("Einzahlung hinzugefügt: ","")}:e);}
 function diffLog0(a,b){const L=[];
+  {const had=new Set((a.games||[]).map(g=>g.id));const nArch=(b.games||[]).filter(g=>g.arch&&!had.has(g.id)).length;
+   if(nArch){L.push({k:"Abend",t:`Archiv importiert: ${nArch} Einträge aus den früheren Registern «Ständ …»`});b={...b,games:(b.games||[]).filter(g=>!(g.arch&&!had.has(g.id)))};}}
   L.push(...diffById(a.games,b.games,"Abend",g=>`${g.place||"?"}, ${fdate(g.date)}, Total ${cf(Object.values(g.amounts||{}).reduce((s,v)=>s+(+v||0),0))}`,(x,y)=>{const c=[];
-    if(x.place!==y.place)c.push(`Ort ${x.place} → ${y.place}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);
+    if(x.place!==y.place)c.push(`Ort ${x.place} → ${y.place}`);if((x.note||"")!==(y.note||""))c.push(y.note?`Notiz: «${String(y.note).slice(0,120)}»`:"Notiz gelöscht");if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);
     const ids=new Set([...Object.keys(x.amounts||{}),...Object.keys(y.amounts||{})]);ids.forEach(id=>{const p=x.amounts?.[id],q=y.amounts?.[id];if(p!==q)c.push(`${nmL(id)} ${p==null?"–":cf(p)} → ${q==null?"–":cf(q)}`);});
     const pids=new Set([...Object.keys(x.pen||{}),...Object.keys(y.pen||{})]);pids.forEach(id=>{const p=x.pen?.[id]||0,q=y.pen?.[id]||0;if(p!==q)c.push(`Penalty ${nmL(id)} ${cf(p)} → ${cf(q)}`);});return c;}));
   L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>p.kind==="korr"?`Korrektur «Einbezahlt» ${nmL(p.member)}: ${cf(p.from)} → ${cf(p.to)}${p.note?" · Grund: "+p.note:""}`:`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
@@ -1815,7 +1858,7 @@ function fotoRows(j,old){const R=Math.max(1,Math.min(12,parseInt(j.runden)||Math
 function fotoAssignCard(sh){const open=sh.rows.map((r,i)=>({r,i})).filter(x=>x.r.ask);if(!open.length)return "";
   const usedIds=new Set(sh.rows.filter(r=>byId(r.id)).map(r=>r.id));
   return `<div class="asg"><div class="asgh">❓ Wer ist das? <span>${open.length} ${open.length===1?"Name":"Namen"} nicht sicher erkannt</span></div>
-    ${open.map(({r,i})=>{const free=S.members.filter(m=>!usedIds.has(m.id)).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));const sg=r.sugg&&byId(r.sugg)&&!usedIds.has(r.sugg)?r.sugg:null;
+    ${open.map(({r,i})=>{const free=S.members.filter(m=>!usedIds.has(m.id)&&!m.ex).sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name));const sg=r.sugg&&byId(r.sugg)&&!usedIds.has(r.sugg)?r.sugg:null;
       return `<div class="asgr"><div class="asgn">Auf der Tafel: <b>«${esc(r.raw||r.name)}»</b><span class="s">${r.c.filter(v=>v!=="").join(" · ")||"keine Striche"}</span></div>
         <div class="asgc">${sg?`<button class="on" data-tool="fotoasg" data-ri="${i}" data-mid="${sg}">${esc(nm(sg))}? ✓</button>`:""}${free.filter(m=>m.id!==sg).map(m=>`<button data-tool="fotoasg" data-ri="${i}" data-mid="${m.id}">${esc(m.name)}${m.active?"":" (passiv)"}</button>`).join("")}<button class="g" data-tool="fotoasg" data-ri="${i}" data-mid="">Gast</button></div></div>`;}).join("")}
     <p class="gf" style="margin:6px 2px 0">Tippe das richtige Mitglied an. «Gast» zählt für den Ø, wird aber nicht der Kasse belastet.</p></div>`;}
@@ -1936,7 +1979,7 @@ document.addEventListener("click",e=>{
   else if(t.dataset.pay){if(canAdmin())editPayment(t.dataset.pay);}
   else if(t.dataset.acct){if(canAdmin())memberAccount(t.dataset.acct);}
   else{const a=t.dataset.act;
-    if(a==="admin"){if(canAdmin()){view="admin";scrollTo(0,0);render();}}else if(a==="adminback"){view="more";render();}else if(a==="newpay")editPayment();else if(a==="newexp")editExpense();else if(a==="newMember")editMember();else if(a==="players"){view="players";scrollTo(0,0);render();}else if(a==="payments")listPayments();else if(a==="expenses")listExpenses();
+    if(a==="archimp"){if(canAdmin())importArchiv();}else if(a==="admin"){if(canAdmin()){view="admin";scrollTo(0,0);render();}}else if(a==="adminback"){view="more";render();}else if(a==="newpay")editPayment();else if(a==="newexp")editExpense();else if(a==="newMember")editMember();else if(a==="players"){view="players";scrollTo(0,0);render();}else if(a==="payments")listPayments();else if(a==="expenses")listExpenses();
     else if(a==="settings")settingsSheet();else if(a==="cfg")editCfg();else if(a==="pin")pinSettings();else if(a==="nick")changeNick();else if(a==="logout")logout();else if(a==="admins")adminList();else if(a==="log")openLog();else if(a==="icloud")icloudSettings();else if(a==="sync")editSync();else if(a==="csv")exportCsv();
     else if(a==="json")download("jasskasse_backup_"+today()+".json",JSON.stringify(pack(),null,2),"application/json");}
 });
