@@ -554,7 +554,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.7";let NEW_VERSION=null;
+const APP_VERSION="3.7.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1022,7 +1022,8 @@ function saveGame(){
 function openGame(id){
   // Beste (am wenigsten verloren) zuoberst. Gleiche Beträge = gleicher Rang.
   const g=S.games.find(x=>x.id===id);const p=played(g).sort((a,b)=>a[1]-b[1]||nm(a[0]).localeCompare(nm(b[0])));const max=Math.max(...p.map(x=>x[1]),1);
-  const allSame=!!g.sonder||p.length<2||p[0][1]===p[p.length-1][1]; // Sonderbuchungen (Busse, Eintritt …) ohne Podestconst worst=p.length?p[p.length-1][1]:0;
+  const allSame=!!g.sonder||p.length<2||p[0][1]===p[p.length-1][1]; // Sonderbuchungen (Busse, Eintritt …) ohne Podest
+  const worst=p.length?p[p.length-1][1]:0;
   const rank=a=>1+p.filter(x=>x[1]<a).length;
   const metal=a=>{if(allSame)return null;return ["gold","silver","bronze","black"][rank(a)-1]||null;};
   const ML={gold:"Gold",silver:"Silber",bronze:"Bronze",black:"Schwarz"};
