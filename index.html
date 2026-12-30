@@ -558,7 +558,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9.1";let NEW_VERSION=null;
+const APP_VERSION="3.9.2";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -689,7 +689,7 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="gh">Kontostände der Mitglieder</div>
   <div class="grp">${ms.map(m=>{const x=b.r[m.id];const s=x.saldo;return `<button class="row ind" data-acct="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${lastPay(m.id)}</span></span>
     <span class="v num" style="color:${s>0.004?"var(--red)":s<-0.004?"var(--green)":"var(--ink2)"}">${s>0.004?chf2(s):s<-0.004?"+"+chf2(-s):"✓ 0"}</span>${CHEV}</button>`;}).join("")}</div>
-  <p class="gf">Rot = muss noch einzahlen · grün = Guthaben. Antippen für Übertrag und Einzahlungen.</p>
+  <p class="gf">Saldo = Übertrag + verloren seit ${fdate(rankFrom())} − einbezahlt. Rot = muss noch einzahlen · grün = Guthaben. Antippen für Übertrag und Einzahlungen.</p>
   <div class="tools" style="margin:2px 0 4px"><button data-act="newpay">＋ Einzahlung erfassen</button><button data-act="newexp">＋ Ausgabe erfassen</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
@@ -700,7 +700,7 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="grp"><button class="row" data-act="archimp"><span class="g"><span class="t">📜 Archiv importieren</span><span class="s">${S.games.some(g=>g.arch)?S.games.filter(g=>g.arch).length+" Einträge importiert":"Datei «archiv.json» der früheren Register wählen"}</span></span>${CHEV}</button></div>
   <div class="gh">Rangliste</div>
   <div class="grp setg"><div class="setl"><span class="t">Offizielle Rangliste zählt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Rangliste zählt ab"></label>
-    <span class="s setsub">Ältere Abende bleiben gespeichert und zählen weiter für die Kasse, aber nicht für Rangliste, Podest und Statistik.</span></div></div>
+    <span class="s setsub">Gilt für Rangliste, Podest, Statistik <b>und</b> für «verloren» in den Kontoständen der Mitglieder. Ältere Abende bleiben gespeichert.</span></div></div>
   <p class="gf">${S.games.filter(g=>g.date>=rankFrom()).length} von ${S.games.length} Abenden zählen für die Rangliste.</p>
   ${IS_ADMIN?`<div class="gh">Zugang</div><div class="grp"><button class="row" data-act="admins"><span class="g t">Mitglieder &amp; Admins</span>${CHEV}</button></div>`:""}`;}
 // Konto eines Mitglieds: Übertrag, verloren, einbezahlt, Einzahlungen
@@ -711,7 +711,7 @@ function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id
     <div class="kpis adk"><div class="kpi main"><b class="num" style="color:${x.saldo>0.004?"var(--red)":"var(--green)"}">${chf2(Math.abs(x.saldo))}</b><span>${x.saldo>0.004?"muss noch einzahlen":"Guthaben"}</span></div></div>
     <div class="grp">
       <label class="row"><span class="g"><span class="t">Übertrag CHF</span><span class="s">aus der Vorperiode, negativ = Guthaben</span></span><input class="in" id="acC" inputmode="decimal" value="${m.carry||0}" style="max-width:110px"></label>
-      <div class="row"><span class="g t">+ verloren</span><span class="v num">${chf2(x.lost)}</span></div>
+      <div class="row"><span class="g"><span class="t">+ verloren</span><span class="s">seit ${fdate(rankFrom())} (Datum «Rangliste zählt ab»)</span></span><span class="v num">${chf2(x.lost)}</span></div>
       <button class="row" id="acPaid"><span class="g"><span class="t">− einbezahlt</span><span class="s" style="color:var(--tint)">antippen zum Anpassen oder auf 0 setzen</span></span><span class="v num">${chf2(x.paid)}</span>${CHEV}</button>
       <div class="row"><span class="g t"><b>= Saldo</b></span><span class="v num"><b>${chf2(x.saldo)}</b></span></div></div>
     <div class="gh">Einzahlungen</div>
@@ -738,7 +738,8 @@ function paidAdjust(id){const m=byId(id);const cur=balances().r[id].paid;
   d.querySelector("#pa0").onclick=()=>go(0);}
 function balances(){
   const r={};S.members.forEach(m=>r[m.id]={m,lost:0,paid:0});
-  S.games.forEach(g=>{if(g.arch)return;played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;});});
+  // verloren zählt ab dem Datum «Offizielle Rangliste zählt ab» (Admin-Bereich)
+  S.games.forEach(g=>{if(g.arch||g.date<rankFrom())return;played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;});});
   S.payments.forEach(p=>{if(r[p.member])r[p.member].paid+=p.amount;});
   Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.saldo=r2((x.m.carry||0)+x.lost-x.paid);});
   const paid=r2(S.payments.filter(p=>p.kind!=="korr").reduce((s,p)=>s+p.amount,0)),exp=r2(S.expenses.reduce((s,e)=>s+e.amount,0));
