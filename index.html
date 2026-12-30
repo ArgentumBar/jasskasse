@@ -307,7 +307,8 @@ details.arch .grp{margin:0;border-radius:0;border-top:.5px solid var(--sep)}
 .gnta{width:100%;min-height:160px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:12px;resize:vertical}
 .rseg button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;line-height:1.15}.rseg button b{font-size:14px}.rseg button span{font-size:11.5px;opacity:.75;font-weight:500}
 .rfrom{display:flex;gap:8px;align-items:center;margin:-6px 0 14px;flex-wrap:wrap}.rfrom .stchip{flex:1;min-width:140px}.rfrom>button{flex:none}.rfrom>button{border:0;border-radius:12px;background:var(--card);color:var(--tint);font-weight:600;font-size:14px;padding:10px 12px}
-.gphact{margin:2px 0 14px}.gpics{margin-bottom:8px}.pth.gone{display:none}
+.pchk{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:#0a84ff;color:#fff;font:700 15px/26px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.4)}
+.gphact{margin:2px 0 14px}.pth.sel{outline:3px solid var(--tint);outline-offset:-3px}.gpics{margin-bottom:8px}.pth.gone{display:none}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -557,7 +558,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9";let NEW_VERSION=null;
+const APP_VERSION="3.9.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -973,11 +974,11 @@ more(){
 }};
 
 /* ============ Sheets & Dialoge ============ */
-function sheet({title,left="Abbrechen",right,onRight,body}){
+function sheet({title,left="Abbrechen",right,onRight,onLeft,body}){
   closeSheet();const d=document.createElement("div");d.className="sheet";d.id="sheet";
   d.innerHTML=`<div class="pane"><div class="hd"><button data-s="l">${left}</button><b>${title}</b><button class="r" data-s="r">${right||""}</button></div><div class="bd">${body}</div></div>`;
   d.onclick=e=>{if(e.target===d)closeSheet();};
-  d.querySelector('[data-s="l"]').onclick=closeSheet;
+  d.querySelector('[data-s="l"]').onclick=onLeft||closeSheet;
   if(right)d.querySelector('[data-s="r"]').onclick=onRight;
   document.body.appendChild(d);return d;
 }
@@ -994,6 +995,22 @@ function ask(msg,label,fn){
 /* ---- Jassabend ---- */
 let draft=null;
 // Notiz zu einem Abend (alle Mitglieder dürfen; steht im Änderungsprotokoll)
+// Tafel-Foto für einen Abend: neues Foto hochladen oder eines aus «Fotos Resultate» wählen
+function pickResPhoto(g,onUpload,onPick){watchPhotos("res");
+  const d=sheet({title:"Tafel-Foto",left:"Zurück",onLeft:()=>openGame(g.id),body:`<button class="btn p" id="rpUp" style="margin-top:0">📷 Neues Foto hochladen</button>
+    <div class="gh">Aus «Fotos Resultate» wählen</div><div id="rpGrid"><div class="empty">Lade…</div></div>`});
+  d.querySelector("#rpUp").onclick=()=>{closeSheet();onUpload();};
+  let tries=0;const fill=()=>{const box=d.querySelector("#rpGrid");if(!box||!document.body.contains(box))return;const L=photoCache.res;
+    if(L==null){if(tries++<20)setTimeout(fill,300);return;}
+    if(!L.length){box.innerHTML='<div class="empty">Noch keine Fotos in «Fotos Resultate».</div>';return;}
+    const near=p=>Math.abs((p.at||0)-new Date(g.date).getTime()); // Fotos rund um das Datum des Abends zuerst
+    const list=[...L].sort((a,b)=>near(a)-near(b));
+    box.innerHTML=`<div class="pgrid">${list.map(p=>`<button class="pth${p.id===g.photo?" sel":""}" data-rp="${p.id}"><img src="${p.thumb}" alt="Foto" loading="lazy">${p.id===g.photo?'<span class="pb">✓ aktuell</span>':p.res?'<span class="pb">erfasst</span>':""}</button>`).join("")}</div>
+      <p class="gf">Fotos nahe am Datum des Abends stehen zuoberst.${L.length>=120?" Es werden die neuesten 120 Fotos gezeigt.":""}</p>`;
+    box.querySelectorAll("[data-rp]").forEach(b=>b.onclick=()=>{const pid=b.dataset.rp;const other=S.games.find(x=>x.photo===pid&&x.id!==g.id);
+      const go=()=>{closeSheet();onPick(pid);};
+      if(other)ask(`Dieses Foto ist schon das Tafel-Foto vom Abend ${other.place} (${fdate(other.date)}).\nTrotzdem auch für diesen Abend verwenden?`,"Verwenden",go);else go();});};
+  fill();}
 function noteSheet(id){const g=S.games.find(x=>x.id===id);if(!g)return;
   const d=sheet({title:"Notiz",left:"Abbrechen",right:"Sichern",onRight:()=>{const v=d.querySelector("#gnT").value.trim().slice(0,1000);requirePin(()=>{const x=S.games.find(y=>y.id===id);if(!x)return;if(v)x.note=v;else delete x.note;save();toast("Notiz gesichert ✓");openGame(id);});},body:`
     <p class="gf" style="margin-top:0">${esc(g.place)} · ${fdate(g.date)}</p>
@@ -1068,10 +1085,9 @@ function openGame(id){
   const nb=d.querySelector("[data-gnote]");if(nb)nb.onclick=()=>noteSheet(g.id);
   // Bilder: Hauptbild (Tafel) und Eventbilder. Hochgeladen in «Fotos Resultate» bzw. «Alpebuäbä in Äktschen».
   const cap=`${g.place} · ${fdate(g.date)}`;
-  const mb=d.querySelector("[data-gmain]");if(mb)mb.onclick=()=>{if(!online()){toast("Bilder gehen nur in der Online-App");return;}
-    pickFiles(false,files=>needName(async()=>{const ids=await uploadPhotos(files,"res",{caption:cap});if(!ids[0])return;
-      const x=S.games.find(y=>y.id===g.id);if(!x)return;x.photo=ids[0];try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",ids[0]),{res:true}).catch(()=>{});}catch(e){}
-      save();openGame(g.id);}));};
+  const setMain=pid=>{const x=S.games.find(y=>y.id===g.id);if(!x)return;x.photo=pid;try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",pid),{res:true}).catch(()=>{});}catch(e){}save();openGame(g.id);toast("Tafel-Foto gesetzt ✓");};
+  const upMain=()=>pickFiles(false,files=>needName(async()=>{const ids=await uploadPhotos(files,"res",{caption:cap});if(ids[0])setMain(ids[0]);}));
+  const mb=d.querySelector("[data-gmain]");if(mb)mb.onclick=()=>{if(!online()){toast("Bilder gehen nur in der Online-App");return;}pickResPhoto(g,upMain,setMain);};
   const pa=d.querySelector("[data-gpicadd]");if(pa)pa.onclick=()=>{if(!online()){toast("Bilder gehen nur in der Online-App");return;}
     pickFiles(true,files=>needName(async()=>{const ids=await uploadPhotos(files,"act",{caption:cap});if(!ids.length)return;
       const x=S.games.find(y=>y.id===g.id);if(!x)return;x.pics=[...(x.pics||[]),...ids];save();openGame(g.id);}));};
@@ -1515,7 +1531,7 @@ async function openPhoto(cat,id){
   const d=document.createElement("div");d.className="viewer";
   d.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>${esc(meta.by||"")}${meta.at?" · "+new Date(meta.at).toLocaleDateString("de-CH"):""}</span>${(meta.by===myName()||IS_ADMIN||!ME)?'<button data-del style="color:#ff6b61">Löschen</button>':"<span></span>"}</div>
     <div class="vimg"><img src="${meta.thumb||""}" alt="Foto"></div>${meta.caption?`<div class="vcap">${esc(meta.caption)}</div>`:""}
-    ${cat==="res"?'<div class="vbar"><button data-rec>📋 Als Resultat erfassen</button></div>':""}`;
+    ${cat==="res"?(()=>{const gg=S.games.find(g=>g.photo===id);return gg?`<div class="vbar"><button data-togame="${gg.id}">✓ Zugeteilt: ${esc(gg.place)} · ${fdate(gg.date)} ›</button></div>`:'<div class="vbar"><button data-rec>📋 Als Resultat erfassen</button></div>';})():""}`;
   d.querySelector("[data-x]").onclick=()=>d.remove();
   // Löschen: eigene Fotos, Admins alle. Bestätigung liegt über der Bildansicht.
   const del=d.querySelector("[data-del]");if(del)del.onclick=()=>{const used=S.games.filter(g=>g.photo===id||(g.pics||[]).includes(id));
@@ -1527,6 +1543,7 @@ async function openPhoto(cat,id){
       let ch=false;S.games.forEach(g=>{if(g.photo===id){delete g.photo;ch=true;}if(g.pics&&g.pics.includes(id)){g.pics=g.pics.filter(x=>x!==id);ch=true;}});if(ch)save();try{localStorage.removeItem("jaka_fd_"+id);}catch(e){}
       d.remove();render();toast("Foto gelöscht");});};
   const rec=d.querySelector("[data-rec]");if(rec)rec.onclick=()=>{d.remove();resultSheet(id);};
+  const tg=d.querySelector("[data-togame]");if(tg)tg.onclick=()=>{d.remove();openGame(tg.dataset.togame);};
   document.body.appendChild(d);
   try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",id));if(s.exists())d.querySelector(".vimg img").src=s.data().data;}catch(e){}}
 function drawPhotos(){
@@ -1536,8 +1553,8 @@ function drawPhotos(){
   return `<h1 class="lt">Bilder</h1><p class="lsub">Fotos vom Club · ${myName()?("du bist "+esc(myName())):"tippe auf Hochladen"}</p>
   <div class="seg">${Object.entries(CATS).map(([k,l])=>`<button data-pcat="${k}" class="${photoCat===k?"on":""}">${l}</button>`).join("")}</div>
   ${icloudCard(photoCat)}
-  <div class="tools" style="margin:0 0 14px"><button data-pact="up">📷 Foto in die App laden</button>${photoCat==="res"?'<button data-pact="rec">📋 Resultat erfassen</button>':""}</div>
-  ${list===null?'<div class="empty">Lade…</div>':list.length?`<div class="pgrid">${list.map(p=>`<button class="pth" data-pid="${p.id}"><img src="${p.thumb}" alt="" loading="lazy">${p.res?'<span class="pb">✓ erfasst</span>':""}</button>`).join("")}</div>`:`<div class="empty">Noch keine Fotos in «${CATS[photoCat]}».</div>`}`;}
+  <div class="tools" style="margin:0 0 14px"><button data-pact="up">📷 Foto hochladen</button>${photoCat==="res"?'<button data-pact="rec">📋 Resultat erfassen</button>':""}</div>
+  ${list===null?'<div class="empty">Lade…</div>':list.length?`<div class="pgrid">${list.map(p=>`<button class="pth" data-pid="${p.id}"><img src="${p.thumb}" alt="" loading="lazy">${(()=>{const gg=photoCat==="res"?S.games.find(g=>g.photo===p.id):null;return gg?`<span class="pchk" title="Zugeteilt: ${esc(gg.place)} ${fdate(gg.date)}" aria-label="Einem Abend zugeteilt">✓</span>`:p.res?'<span class="pb">✓ erfasst</span>':"";})()}</button>`).join("")}</div>`:`<div class="empty">Noch keine Fotos in «${CATS[photoCat]}».</div>`}`;}
 
 // Resultat-Erfassung auch aus der Bilder-Ansicht
 
