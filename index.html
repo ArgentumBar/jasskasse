@@ -307,6 +307,7 @@ details.arch .grp{margin:0;border-radius:0;border-top:.5px solid var(--sep)}
 .gnta{width:100%;min-height:160px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:12px;resize:vertical}
 .rseg button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;line-height:1.15}.rseg button b{font-size:14px}.rseg button span{font-size:11.5px;opacity:.75;font-weight:500}
 .rfrom{display:flex;gap:8px;align-items:center;margin:-6px 0 14px;flex-wrap:wrap}.rfrom .stchip{flex:1;min-width:140px}.rfrom>button{flex:none}.rfrom>button{border:0;border-radius:12px;background:var(--card);color:var(--tint);font-weight:600;font-size:14px;padding:10px 12px}
+.gphact{margin:2px 0 14px}.gpics{margin-bottom:8px}.pth.gone{display:none}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -556,7 +557,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.8.3";let NEW_VERSION=null;
+const APP_VERSION="3.9";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1057,9 +1058,27 @@ function openGame(id){
       ${g.pnote&&g.pnote.length?`<div class="row"><span class="g"><span class="t">Abschluss der Periode «${esc(g.arch||"")}»</span><span class="s" style="white-space:pre-line">${g.pnote.map(esc).join("\n")}</span></span></div>`:""}
       <button class="row" data-gnote="${g.id}"><span class="g t" style="color:var(--tint)">${g.note?"Notiz bearbeiten":"＋ Notiz hinzufügen"}</span></button></div>
     ${g.arch?`<p class="gf">Archiv: ${esc(g.arch)} · zählt nicht für die Kasse.</p>`:""}
-    ${g.photo?`<div class="gh">📷 Jasstafel</div><div class="stph gph"><div class="stphl" id="gPh">Foto wird geladen …</div></div>`:""}
+    <div class="gh">📷 Jasstafel · Hauptbild</div>
+    ${g.photo?`<div class="stph gph"><div class="stphl" id="gPh">Foto wird geladen …</div></div>`:""}
+    <div class="tools gphact"><button data-gmain="${g.id}">${g.photo?"↻ Tafel-Foto ersetzen":"＋ Foto der Tafel hinzufügen"}</button></div>
+    <div class="gh">🎉 Bilder vom Abend${g.pics&&g.pics.length?` · ${g.pics.length}`:""}</div>
+    ${g.pics&&g.pics.length?`<div class="pgrid gpics">${g.pics.map(pid=>`<button class="pth" data-gpic="${pid}"><img alt="Bild vom Abend" data-th="${pid}"></button>`).join("")}</div>`:`<p class="gf" style="margin:0 4px 8px">Noch keine Bilder von diesem Abend.</p>`}
+    <div class="tools gphact"><button data-gpicadd="${g.id}">＋ Bilder vom Abend hinzufügen</button></div>
     ${g.sheet&&g.sheet.rounds&&g.sheet.rows&&g.sheet.rows.length?`<div class="gh">Stände</div>${drawStaende(g.sheet,"view")}`:""}`});
   const nb=d.querySelector("[data-gnote]");if(nb)nb.onclick=()=>noteSheet(g.id);
+  // Bilder: Hauptbild (Tafel) und Eventbilder. Hochgeladen in «Fotos Resultate» bzw. «Alpebuäbä in Äktschen».
+  const cap=`${g.place} · ${fdate(g.date)}`;
+  const mb=d.querySelector("[data-gmain]");if(mb)mb.onclick=()=>{if(!online()){toast("Bilder gehen nur in der Online-App");return;}
+    pickFiles(false,files=>needName(async()=>{const ids=await uploadPhotos(files,"res",{caption:cap});if(!ids[0])return;
+      const x=S.games.find(y=>y.id===g.id);if(!x)return;x.photo=ids[0];try{const {fs,db}=FB;fs.updateDoc(fs.doc(db,"photos_res",ids[0]),{res:true}).catch(()=>{});}catch(e){}
+      save();openGame(g.id);}));};
+  const pa=d.querySelector("[data-gpicadd]");if(pa)pa.onclick=()=>{if(!online()){toast("Bilder gehen nur in der Online-App");return;}
+    pickFiles(true,files=>needName(async()=>{const ids=await uploadPhotos(files,"act",{caption:cap});if(!ids.length)return;
+      const x=S.games.find(y=>y.id===g.id);if(!x)return;x.pics=[...(x.pics||[]),...ids];save();openGame(g.id);}));};
+  d.querySelectorAll("[data-gpic]").forEach(b=>b.onclick=()=>openPhoto("act",b.dataset.gpic));
+  d.querySelectorAll("[data-th]").forEach(async im=>{const pid=im.dataset.th;let th=((photoCache.act||[]).find(p=>p.id===pid)||{}).thumb;
+    if(!th&&online()){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photos_act",pid));if(s.exists())th=s.data().thumb;}catch(e){}}
+    if(th)im.src=th;else im.closest(".pth").classList.add("gone");});
   if(g.photo){const box=d.querySelector(".gph");const show=src=>{if(!src||!box)return;box.innerHTML=`<img src="${src}" alt="Jasstafel als Foto, tippen zum Vergrössern"><span class="stphs">Tippen zum Vergrössern</span>`;box.querySelector("img").onclick=()=>showPhotoViewer(src);};
     const th=stPhotoMem[g.photo]||((photoCache.res||[]).find(x=>x.id===g.photo)||{}).thumb;if(th)show(th);
     if(!stPhotoMem[g.photo]&&online()){const {fs,db}=FB;fs.getDoc(fs.doc(db,"photofull",g.photo)).then(s=>{if(s.exists()){stPhotoMem[g.photo]=s.data().data;show(stPhotoMem[g.photo]);}else if(!th&&box)box.innerHTML='<div class="stphl">Foto nicht mehr vorhanden</div>';}).catch(()=>{if(!th&&box)box.innerHTML='<div class="stphl">Foto konnte nicht geladen werden</div>';});}
@@ -1490,19 +1509,22 @@ async function uploadPhotos(files,cat,opts={}){
 function pickFiles(multiple,cb){const i=document.createElement("input");i.type="file";i.accept="image/*";if(multiple)i.multiple=true;
   i.onchange=()=>{if(i.files&&i.files.length)cb([...i.files]);};i.click();}
 async function openPhoto(cat,id){
-  const meta=(photoCache[cat]||[]).find(p=>p.id===id)||{};
+  let meta=(photoCache[cat]||[]).find(p=>p.id===id);
+  if(!meta&&online()){try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photos_"+cat,id));if(s.exists())meta={id,...s.data()};}catch(e){}}
+  meta=meta||{};
   const d=document.createElement("div");d.className="viewer";
   d.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>${esc(meta.by||"")}${meta.at?" · "+new Date(meta.at).toLocaleDateString("de-CH"):""}</span>${(meta.by===myName()||IS_ADMIN||!ME)?'<button data-del style="color:#ff6b61">Löschen</button>':"<span></span>"}</div>
     <div class="vimg"><img src="${meta.thumb||""}" alt="Foto"></div>${meta.caption?`<div class="vcap">${esc(meta.caption)}</div>`:""}
     ${cat==="res"?'<div class="vbar"><button data-rec>📋 Als Resultat erfassen</button></div>':""}`;
   d.querySelector("[data-x]").onclick=()=>d.remove();
   // Löschen: eigene Fotos, Admins alle. Bestätigung liegt über der Bildansicht.
-  const del=d.querySelector("[data-del]");if(del)del.onclick=()=>{const used=S.games.filter(g=>g.photo===id);
+  const del=d.querySelector("[data-del]");if(del)del.onclick=()=>{const used=S.games.filter(g=>g.photo===id||(g.pics||[]).includes(id));
     ask(`Dieses Foto löschen?${used.length?`\nEs gehört zum Abend ${used.map(g=>g.place+" ("+fdate(g.date)+")").join(", ")}. Dort ist es danach nicht mehr sichtbar, die Resultate bleiben.`:"\nDas lässt sich nicht rückgängig machen."}`,"Foto löschen",async()=>{
       if(!online()){toast("Löschen geht nur online");return;}
       try{const {fs,db}=FB;await fs.deleteDoc(fs.doc(db,"photos_"+cat,id));}catch(e){console.warn(e);toast("Löschen fehlgeschlagen");return;}
       try{const {fs,db}=FB;await fs.deleteDoc(fs.doc(db,"photofull",id));}catch(e){}
-      photoCache[cat]=(photoCache[cat]||[]).filter(p=>p.id!==id);delete stPhotoMem[id];try{localStorage.removeItem("jaka_fd_"+id);}catch(e){}
+      photoCache[cat]=(photoCache[cat]||[]).filter(p=>p.id!==id);delete stPhotoMem[id];
+      let ch=false;S.games.forEach(g=>{if(g.photo===id){delete g.photo;ch=true;}if(g.pics&&g.pics.includes(id)){g.pics=g.pics.filter(x=>x!==id);ch=true;}});if(ch)save();try{localStorage.removeItem("jaka_fd_"+id);}catch(e){}
       d.remove();render();toast("Foto gelöscht");});};
   const rec=d.querySelector("[data-rec]");if(rec)rec.onclick=()=>{d.remove();resultSheet(id);};
   document.body.appendChild(d);
@@ -1744,7 +1766,7 @@ function diffLog0(a,b){const L=[];
   {const had=new Set((a.games||[]).map(g=>g.id));const nArch=(b.games||[]).filter(g=>g.arch&&!had.has(g.id)).length;
    if(nArch){L.push({k:"Abend",t:`Archiv importiert: ${nArch} Einträge aus den früheren Registern «Ständ …»`});b={...b,games:(b.games||[]).filter(g=>!(g.arch&&!had.has(g.id)))};}}
   L.push(...diffById(a.games,b.games,"Abend",g=>`${g.place||"?"}, ${fdate(g.date)}, Total ${cf(Object.values(g.amounts||{}).reduce((s,v)=>s+(+v||0),0))}`,(x,y)=>{const c=[];
-    if(x.place!==y.place)c.push(`Ort ${x.place} → ${y.place}`);if((x.note||"")!==(y.note||""))c.push(y.note?`Notiz: «${String(y.note).slice(0,120)}»`:"Notiz gelöscht");if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);
+    if(x.place!==y.place)c.push(`Ort ${x.place} → ${y.place}`);if((x.photo||"")!==(y.photo||""))c.push(y.photo?(x.photo?"Tafel-Foto ersetzt":"Tafel-Foto hinzugefügt"):"Tafel-Foto entfernt");if((x.pics||[]).length!==(y.pics||[]).length)c.push(`Bilder vom Abend ${(x.pics||[]).length} → ${(y.pics||[]).length}`);if((x.note||"")!==(y.note||""))c.push(y.note?`Notiz: «${String(y.note).slice(0,120)}»`:"Notiz gelöscht");if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);
     const ids=new Set([...Object.keys(x.amounts||{}),...Object.keys(y.amounts||{})]);ids.forEach(id=>{const p=x.amounts?.[id],q=y.amounts?.[id];if(p!==q)c.push(`${nmL(id)} ${p==null?"–":cf(p)} → ${q==null?"–":cf(q)}`);});
     const pids=new Set([...Object.keys(x.pen||{}),...Object.keys(y.pen||{})]);pids.forEach(id=>{const p=x.pen?.[id]||0,q=y.pen?.[id]||0;if(p!==q)c.push(`Penalty ${nmL(id)} ${cf(p)} → ${cf(q)}`);});return c;}));
   L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>p.kind==="korr"?`Korrektur «Einbezahlt» ${nmL(p.member)}: ${cf(p.from)} → ${cf(p.to)}${p.note?" · Grund: "+p.note:""}`:`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
