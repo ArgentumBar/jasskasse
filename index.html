@@ -305,6 +305,8 @@ details.arch{background:var(--card);border-radius:14px;margin:0 0 10px;overflow:
 details.arch summary .g{flex:1;min-width:0}details.arch summary .t{display:block;font-weight:600}details.arch summary .s{display:block;font-size:13px;color:var(--ink2)}details.arch summary::after{content:"›";font-size:22px;color:var(--ink3);transition:transform .2s}details.arch[open] summary::after{transform:rotate(90deg)}
 details.arch .grp{margin:0;border-radius:0;border-top:.5px solid var(--sep)}
 .gnta{width:100%;min-height:160px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:12px;resize:vertical}
+.rseg button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;line-height:1.15}.rseg button b{font-size:14px}.rseg button span{font-size:11.5px;opacity:.75;font-weight:500}
+.rfrom{display:flex;gap:8px;align-items:center;margin:-6px 0 14px;flex-wrap:wrap}.rfrom .stchip{flex:1;min-width:140px}.rfrom>button{flex:none}.rfrom>button{border:0;border-radius:12px;background:var(--card);color:var(--tint);font-weight:600;font-size:14px;padding:10px 12px}
 .frtop{margin:-4px 0 4px}.frback{border:0;background:none;color:var(--tint);font-size:17px;padding:6px 0}
 .stphh button{margin-left:0}
 .stph{background:var(--card);border-radius:16px;overflow:hidden;margin:0 0 14px}
@@ -554,7 +556,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.7.1";let NEW_VERSION=null;
+const APP_VERSION="3.8";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -653,14 +655,16 @@ function loserIds(g){const p=played(g);const mx=Math.max(...p.map(x=>x[1]));retu
 function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1800);}
 
 /* Statistik für einen Zeitraum (Jahr oder alle) */
-let yearSel="all";
+let yearSel="all"; // "all" = aktuelle Rangliste (ab Admin-Datum), "custom" = selbst gewähltes Startdatum
+const customFrom=()=>store.get("jaka_from")||rankFrom();
 function years(){return [...new Set(S.games.filter(g=>g.date>=rankFrom()&&!g.sonder&&(!g.arch||rankFrom()<"2022-07-28")).map(g=>g.date.slice(0,4)))].sort().reverse();}
 // Ab wann die offizielle Rangliste zählt (Admin-Einstellung). Die Kasse rechnet immer mit allen Abenden.
 const rankFrom=()=>(S.config&&S.config.rankFrom)||"2022-08-01";
 const smon=d=>{const[y,m]=d.split("-");return ["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sept.","Okt.","Nov.","Dez."][+m-1]+" "+y;};
 function stats(y=yearSel){
   // Archiv zählt nur, wenn die Rangliste bewusst früher beginnt; Sonderbuchungen (Eintritt, Pauschalen) nie
-  const gs=S.games.filter(g=>g.date>=rankFrom()&&!g.sonder&&(!g.arch||rankFrom()<"2022-07-28")&&(y==="all"||g.date.startsWith(y)));
+  const gs=y==="custom"?S.games.filter(g=>g.date>=customFrom()&&!g.sonder) // eigener Zeitraum: inkl. Archiv
+    :S.games.filter(g=>g.date>=rankFrom()&&!g.sonder&&(!g.arch||rankFrom()<"2022-07-28")&&(y==="all"||g.date.startsWith(y)));
   const res={};S.members.forEach(m=>res[m.id]={m,lost:0,n:0,max:0,min:null,wins:0,laterns:0});
   gs.forEach(g=>{const p=played(g);if(!p.length)return;
     const mx=Math.max(...p.map(x=>x[1])),mn=Math.min(...p.map(x=>x[1]));
@@ -823,8 +827,11 @@ function drawArchiv(){const A=S.games.filter(x=>x.arch);if(!A.length)return "";
     return `<details class="arch"><summary><span class="g"><span class="t">${esc(p)}</span><span class="s">${L.length} Einträge · ${fdate(L[L.length-1].date)} – ${fdate(L[0].date)}</span></span><span class="v num">${chf(tot)}</span></summary>
     <div class="grp">${L.map(x=>`<button class="row" data-game="${x.id}"><span class="cal"><i>${MON[+x.date.slice(5,7)-1].replace(".","")}</i><b>${+x.date.slice(8,10)}</b></span><span class="g"><span class="t">${esc(x.place)}${x.sonder?' <span class="tag">Sonder</span>':""}</span><span class="s">${x.date.slice(0,4)} · ${played(x).length} Spieler${x.note||x.pnote?" · 📝":""}</span></span><span class="v num">${chf(gTotal(x))}</span>${CHEV}</button>`).join("")}</div></details>`;}).join("")}`;}
 function yearSeg(){
-  const ys=years();if(yearSel!=="all"&&!ys.includes(yearSel))yearSel="all";
-  return `<div class="seg">${[["all","Seit "+rankFrom().slice(0,4)],...ys.map(y=>[y,y])].map(([k,l])=>`<button data-year="${k}" class="${yearSel===k?"on":""}">${l}</button>`).join("")}</div>`;
+  if(yearSel!=="all"&&yearSel!=="custom")yearSel="all";
+  const first=S.games.reduce((m,g)=>g.date<m?g.date:m,"9999");
+  return `<div class="seg rseg"><button data-year="all" class="${yearSel==="all"?"on":""}"><b>Aktuelle Rangliste</b><span>seit ${smon(rankFrom())}</span></button><button data-year="custom" class="${yearSel==="custom"?"on":""}"><b>📅 Ab Datum</b><span>${yearSel==="custom"?"seit "+fdate(customFrom()):"selber wählen"}</span></button></div>
+  ${yearSel==="custom"?`<div class="rfrom"><label class="stchip"><span>ab</span><input type="date" id="customFrom" value="${customFrom()}" min="${first}" aria-label="Rangliste ab Datum"></label>
+    <button data-from="${first}">Alles</button><button data-from="${rankFrom()}">Aktuell</button></div>`:""}`;
 }
 
 /* ============ Schweizer Jassfarben (Rosen, Eichel, Schellen, Schilten) ============ */
@@ -880,7 +887,7 @@ rank(){
   ${passive.length?`<div class="gh">Passivmitglieder · nicht in der Wertung</div><div class="grp">${passive.map(r=>`<button class="row ind" data-player="${r.m.id}">${avatar(r.m.id).replace('class="av"','class="av" style="opacity:.45;background:'+color(r.m.id)+'"')}<span class="g"><span class="t" style="color:var(--ink2)">${esc(r.m.name)}</span>${r.m.passiveSince?`<span class="s">passiv seit ${fmon(r.m.passiveSince)}</span>`:""}</span><span class="v num v2">${chf(r.lost)}</span></button>`).join("")}</div>`:""}
   <div class="gh">Total verjasst</div>
   <div class="hero">
-    <div class="l">Total in die Kasse verjasst · ${yearSel==="all"?"seit "+smon(rankFrom()):yearSel}</div>
+    <div class="l">Total in die Kasse verjasst · ${yearSel==="custom"?"seit "+fdate(customFrom()):"seit "+smon(rankFrom())}</div>
     <div class="big num">${chf(st.total)}</div>
     <div class="chips3">
       <div><b class="num">${st.gs.length}</b><span>Abende</span></div>
@@ -899,8 +906,8 @@ rank(){
   </div>`:""}`;
 },
 games(){
-  const g=sortedGames().filter(x=>!x.arch&&(yearSel==="all"||x.date.startsWith(yearSel)));const nArch=S.games.filter(x=>x.arch).length;
-  let out=`<h1 class="lt">Jassabende</h1>${suitRow(24)}<p class="lsub">${S.games.length-nArch} Abende erfasst${nArch?` · ${nArch} im Archiv`:""}</p><div class="tools" style="margin:0 0 14px"><button data-pact="rec">📋 Resultat erfassen</button><button data-pact="recfoto">📷 Von Tafel-Foto</button></div>${yearSeg()}`;
+  const g=sortedGames().filter(x=>!x.arch);const nArch=S.games.filter(x=>x.arch).length;
+  let out=`<h1 class="lt">Jassabende</h1>${suitRow(24)}<p class="lsub">${S.games.length-nArch} Abende erfasst${nArch?` · ${nArch} im Archiv`:""}</p><div class="tools" style="margin:0 0 14px"><button data-pact="rec">📋 Resultat erfassen</button><button data-pact="recfoto">📷 Von Tafel-Foto</button></div>`;
   if(!g.length)return out+`<div class="empty">Noch kein Jassabend. Tippe auf + um einen zu erfassen.</div>`;
   const byY={};g.forEach(x=>(byY[x.date.slice(0,4)]??=[]).push(x));
   return out+Object.entries(byY).sort((a,b)=>b[0].localeCompare(a[0])).map(([y,list])=>`<div class="gh">${y}</div><div class="grp">${list.map(x=>`
@@ -1624,7 +1631,7 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
     <p class="gf" style="text-align:center">Danach zählt der Abend in der Rangliste. Jede Änderung wird protokolliert.</p>
     <details class="sthelp"><summary>So wird gerechnet</summary>
       <p>1 Strich = CHF ${fmt(c.price)}. Ø = Striche der Runde × CHF ${fmt(c.price)}, geteilt durch alle mit Strichen oder «–». Penalty kommt zum Betrag dazu, zählt aber nicht für den Ø. Die Runden stehen in Strichen, nur der Betrag pro Spieler und das Total in CHF. Feld antippen und mit + / − ändern. Von der Z-Tafel bekommt jeder Spieler die Striche des Gegnerteams. Die Stände kann man ganz von Hand führen oder Runden von der Z-Tafel übernehmen, auch gemischt.</p></details>`}`;}
-document.addEventListener("change",e=>{const x=e.target;if(x.id==="rankFrom"&&x.value){S.config.rankFrom=x.value;save();toast("Rangliste zählt ab "+fdate(x.value));return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
+document.addEventListener("change",e=>{const x=e.target;if(x.id==="customFrom"&&x.value){store.set("jaka_from",x.value);render();return;}if(x.id==="rankFrom"&&x.value){S.config.rankFrom=x.value;save();toast("Rangliste zählt ab "+fdate(x.value));return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
 function finalStaende(){const sh=tafel().sheet;if(!sh||!sh.rounds){toast("Noch keine Stände");return;}
@@ -1973,8 +1980,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-pcat],[dat
  ci.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!/iphone|android/i.test(navigator.userAgent)){e.preventDefault();sendChat();}});
  document.getElementById("chatSend").onclick=sendChat;}
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-year],[data-player],[data-game],[data-pay],[data-acct],[data-act]");if(!t)return;
+  const t=e.target.closest("[data-year],[data-from],[data-player],[data-game],[data-pay],[data-acct],[data-act]");if(!t)return;
   if(t.dataset.year){yearSel=t.dataset.year;render();}
+  else if(t.dataset.from){store.set("jaka_from",t.dataset.from);render();}
   else if(t.dataset.player)openPlayer(t.dataset.player);
   else if(t.dataset.game)openGame(t.dataset.game);
   else if(t.dataset.pay){if(canAdmin())editPayment(t.dataset.pay);}
