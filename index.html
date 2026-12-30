@@ -558,7 +558,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9.2";let NEW_VERSION=null;
+const APP_VERSION="3.9.3";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -686,6 +686,10 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="kpis adk"><div class="kpi main"><b class="num">${chf2(b.kasse)}</b><span>Kassenstand</span></div>
     <div class="kpi"><b class="num" style="color:${b.offen>0?"var(--red)":"var(--green)"}">${chf2(Math.abs(b.offen))}</b><span>${b.offen>0?"noch offen":"Guthaben"}</span></div>
     <div class="kpi"><b class="num">${chf2(b.free)}</b><span>frei verfügbar</span></div></div>
+  <div class="gh">Aktuelle Periode</div>
+  <div class="grp setg"><div class="setl"><span class="t">Aktuelle Periode gilt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Aktuelle Periode gilt ab"></label>
+    <span class="s setsub">Das wichtigste Datum: Ab hier zählen die aktuelle Rangliste, Podest, Statistik und «verloren» in den Kontoständen der Mitglieder. Ältere Abende bleiben gespeichert.</span></div></div>
+  <p class="gf">${S.games.filter(g=>g.date>=rankFrom()&&!g.arch).length} Abende in der aktuellen Periode.</p>
   <div class="gh">Kontostände der Mitglieder</div>
   <div class="grp">${ms.map(m=>{const x=b.r[m.id];const s=x.saldo;return `<button class="row ind" data-acct="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${lastPay(m.id)}</span></span>
     <span class="v num" style="color:${s>0.004?"var(--red)":s<-0.004?"var(--green)":"var(--ink2)"}">${s>0.004?chf2(s):s<-0.004?"+"+chf2(-s):"✓ 0"}</span>${CHEV}</button>`;}).join("")}</div>
@@ -695,13 +699,10 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="grp">
     <button class="row" data-act="payments"><span class="g t">Einzahlungen</span><span class="v v2">${S.payments.length} · ${chf2(b.paid)}</span>${CHEV}</button>
     <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length} · ${chf2(b.exp)}</span>${CHEV}</button>
-    <button class="row" data-act="cfg"><span class="g"><span class="t">Kontostand &amp; Periode</span><span class="s">${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
+    <button class="row" data-act="cfg"><span class="g"><span class="t">Kontostand Bankkonto</span><span class="s">Ausgangswert ${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
   <div class="gh">Archiv</div>
   <div class="grp"><button class="row" data-act="archimp"><span class="g"><span class="t">📜 Archiv importieren</span><span class="s">${S.games.some(g=>g.arch)?S.games.filter(g=>g.arch).length+" Einträge importiert":"Datei «archiv.json» der früheren Register wählen"}</span></span>${CHEV}</button></div>
-  <div class="gh">Rangliste</div>
-  <div class="grp setg"><div class="setl"><span class="t">Offizielle Rangliste zählt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Rangliste zählt ab"></label>
-    <span class="s setsub">Gilt für Rangliste, Podest, Statistik <b>und</b> für «verloren» in den Kontoständen der Mitglieder. Ältere Abende bleiben gespeichert.</span></div></div>
-  <p class="gf">${S.games.filter(g=>g.date>=rankFrom()).length} von ${S.games.length} Abenden zählen für die Rangliste.</p>
+
   ${IS_ADMIN?`<div class="gh">Zugang</div><div class="grp"><button class="row" data-act="admins"><span class="g t">Mitglieder &amp; Admins</span>${CHEV}</button></div>`:""}`;}
 // Konto eines Mitglieds: Übertrag, verloren, einbezahlt, Einzahlungen
 function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id];
@@ -711,7 +712,7 @@ function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id
     <div class="kpis adk"><div class="kpi main"><b class="num" style="color:${x.saldo>0.004?"var(--red)":"var(--green)"}">${chf2(Math.abs(x.saldo))}</b><span>${x.saldo>0.004?"muss noch einzahlen":"Guthaben"}</span></div></div>
     <div class="grp">
       <label class="row"><span class="g"><span class="t">Übertrag CHF</span><span class="s">aus der Vorperiode, negativ = Guthaben</span></span><input class="in" id="acC" inputmode="decimal" value="${m.carry||0}" style="max-width:110px"></label>
-      <div class="row"><span class="g"><span class="t">+ verloren</span><span class="s">seit ${fdate(rankFrom())} (Datum «Rangliste zählt ab»)</span></span><span class="v num">${chf2(x.lost)}</span></div>
+      <div class="row"><span class="g"><span class="t">+ verloren</span><span class="s">seit ${fdate(rankFrom())} (aktuelle Periode)</span></span><span class="v num">${chf2(x.lost)}</span></div>
       <button class="row" id="acPaid"><span class="g"><span class="t">− einbezahlt</span><span class="s" style="color:var(--tint)">antippen zum Anpassen oder auf 0 setzen</span></span><span class="v num">${chf2(x.paid)}</span>${CHEV}</button>
       <div class="row"><span class="g t"><b>= Saldo</b></span><span class="v num"><b>${chf2(x.saldo)}</b></span></div></div>
     <div class="gh">Einzahlungen</div>
@@ -738,7 +739,7 @@ function paidAdjust(id){const m=byId(id);const cur=balances().r[id].paid;
   d.querySelector("#pa0").onclick=()=>go(0);}
 function balances(){
   const r={};S.members.forEach(m=>r[m.id]={m,lost:0,paid:0});
-  // verloren zählt ab dem Datum «Offizielle Rangliste zählt ab» (Admin-Bereich)
+  // verloren zählt ab «Aktuelle Periode gilt ab» (Admin-Bereich)
   S.games.forEach(g=>{if(g.arch||g.date<rankFrom())return;played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;});});
   S.payments.forEach(p=>{if(r[p.member])r[p.member].paid+=p.amount;});
   Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.saldo=r2((x.m.carry||0)+x.lost-x.paid);});
@@ -941,7 +942,7 @@ more(){
   const b=balances();const live=!!FB;
   const owe=Object.values(b.r).filter(x=>x.saldo>0.004);
   return `<h1 class="lt">Mehr</h1><p class="lsub">Kasse, Einzahlungen und Einstellungen</p>
-  ${canAdmin()?`<div class="grp admgrp" style="margin-top:6px"><button class="row" data-act="admin"><span class="g"><span class="t">🔐 Admin-Bereich</span><span class="s">Kontostände, Einzahlungen, Ausgaben, Rangliste ab</span></span>${CHEV}</button></div>`:""}
+  ${canAdmin()?`<div class="grp admgrp" style="margin-top:6px"><button class="row" data-act="admin"><span class="g"><span class="t">🔐 Admin-Bereich</span><span class="s">Aktuelle Periode, Kontostände, Einzahlungen, Ausgaben</span></span>${CHEV}</button></div>`:""}
   <div class="grp" style="margin-top:${canAdmin()?12:6}px"><button class="row" data-act="players"><span class="g t">Spieler</span><span class="v v2">${S.members.length}</span>${CHEV}</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
@@ -1180,12 +1181,11 @@ function listExpenses(){
 
 /* ---- Einstellungen / Export ---- */
 function editCfg(){
-  sheet({title:"Kasse",right:"Sichern",onRight:()=>{S.config.period=$("#cP").value.trim()||S.config.period;S.config.startBalance=parseFloat($("#cB").value.replace(",","."))||0;S.config.startDate=$("#cD").value;closeSheet();save();toast("Gesichert ✓");},body:`
+  sheet({title:"Kontostand",right:"Sichern",onRight:()=>{S.config.startBalance=parseFloat($("#cB").value.replace(",","."))||0;S.config.startDate=$("#cD").value;closeSheet();save();toast("Gesichert ✓");},body:`
     <div class="grp" style="margin-top:6px">
-      <label class="row"><span class="t">Periode</span><input class="in" id="cP" value="${esc(S.config.period)}"></label>
       <label class="row"><span class="t">Kontostand</span><input class="in" id="cB" inputmode="decimal" value="${S.config.startBalance}"></label>
       <label class="row"><span class="t">per Datum</span><input class="in" type="date" id="cD" value="${S.config.startDate}"></label>
-    </div><p class="gf">Annahme: Der Kontostand enthält die Einzahlungen ab Dezember 2022 noch nicht.</p>`});
+    </div><p class="gf">Ausgangswert des Bankkontos für den Kassenstand: Kassenstand = Ausgangswert + Einzahlungen − Ausgaben. Mit der aktuellen Periode (Datum oben im Admin-Bereich) hat dieser Wert nichts zu tun.</p>`});
 }
 function editSync(){
   sheet({title:"Online-Sync",right:"Verbinden",onRight:()=>{
@@ -1694,7 +1694,7 @@ function drawStaende(shArg,mode){const sh=shArg||tafel().sheet;const FOTO=mode==
 const pendDate={};
 document.addEventListener("focusout",e=>{const x=e.target;if(x&&(x.id==="customFrom"||x.id==="rankFrom")&&renderPending&&!(x.id in pendDate))setTimeout(render,0);if(!x||!(x.id in pendDate))return;const v=pendDate[x.id];delete pendDate[x.id];
   if(x.id==="customFrom"){if(v&&v!==store.get("jaka_from")){store.set("jaka_from",v);render();}}
-  else if(x.id==="rankFrom"){if(v&&v!==rankFrom()){S.config.rankFrom=v;save();toast("Rangliste zählt ab "+fdate(v));}}});
+  else if(x.id==="rankFrom"){if(v&&v!==rankFrom()){S.config.rankFrom=v;save();toast("Aktuelle Periode gilt ab "+fdate(v));}}});
 document.addEventListener("change",e=>{const x=e.target;if(x.id==="customFrom"||x.id==="rankFrom"){if(x.value){pendDate[x.id]=x.value;if(document.activeElement!==x)x.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));}return;}if(!x.closest||!x.closest("#view"))return;const sh=curSheet();if(!sh)return;
   if(x.dataset.stf){sh[x.dataset.stf]=x.value;curSave();}
   else if(x.dataset.sti!==undefined){sh.rows[+x.dataset.sti].c[+x.dataset.str]=normCell(x.value);curSave();}});
@@ -1791,7 +1791,7 @@ function diffLog0(a,b){const L=[];
   L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.text} ${cf(e.amount)} am ${fdate(e.date)}`,(x,y)=>{const c=[];if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");if((x.carry||0)!==(y.carry||0))c.push(`Übertrag ${cf(x.carry)} → ${cf(y.carry)}`);return c;}));
   const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
-      const lbl={rankFrom:`Rangliste zählt ab ${fdate(v||"2022-08-01")}`,startBalance:`Kontostand → ${cf(+v||0)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
+      const lbl={rankFrom:`Aktuelle Periode gilt ab ${fdate(v||"2022-08-01")}`,startBalance:`Kontostand → ${cf(+v||0)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
       L.push({k:"Einstellung",t:lbl||`Einstellung «${k}» geändert`});}});
   if(a.tafel&&b.tafel&&(a.tafel.strichPreis||2)!==(b.tafel.strichPreis||2))L.push({k:"Einstellung",t:`Strichpreis CHF ${fmt(a.tafel.strichPreis||2)} → CHF ${fmt(b.tafel.strichPreis||2)}`});
   // Stände (laufender Abend auf der Tafel): Spalten, Felder, Penaltys, Ort/Datum. Punkte auf der Z-Tafel werden nicht protokolliert.
