@@ -562,7 +562,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9.6";let NEW_VERSION=null;
+const APP_VERSION="3.9.7";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -581,7 +581,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersi
 setInterval(checkVersion,5*60*1000);setTimeout(checkVersion,1500);
 // Firestore akzeptiert kein "undefined": nur vorhandene Felder senden, Rest via JSON bereinigen
 const pack=()=>{const o={};KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=S[k];});o.updated=new Date().toISOString();return JSON.parse(JSON.stringify(o));};
-const KASSE_CFG=["startBalance","startDate","period","rankFrom"];
+const KASSE_CFG=["startBalance","startDate","period","rankFrom","startSplit"];
 function save(){store.set(LS,JSON.stringify(S));
   if(FB){const after=pack();const entries=lastSaved?diffLog(lastSaved,after):[];
     // Mitglieder ohne Admin-Recht schreiben nur, was sie dürfen (Abende, Stände, Tafel, Mitglieder, Club-Einstellungen).
@@ -693,16 +693,17 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="grp setg"><div class="setl"><span class="t">Aktuelle Periode gilt ab</span><label class="stchip" style="background:var(--card2)"><span>📅</span><input type="date" id="rankFrom" value="${rankFrom()}" aria-label="Aktuelle Periode gilt ab"></label>
     <span class="s setsub">Das wichtigste Datum: Ab hier zählen die aktuelle Rangliste, Podest, Statistik und «verloren» in den Kontoständen der Mitglieder. Ältere Abende bleiben gespeichert.</span></div></div>
   <p class="gf">${S.games.filter(g=>g.date>=rankFrom()&&!g.arch).length} Abende in der aktuellen Periode.</p>
+  <div class="gh">Ursprünglicher Kontostand</div>
+  <div class="grp"><button class="row" data-act="cfg"><span class="g"><span class="t">🏦 ${chf2(S.config.startBalance)}</span><span class="s">Kontostand per ${fdate(S.config.startDate)}, bevor die aktuellen Einträge gemacht wurden · je ${chf2(r2((S.config.startBalance||0)/Math.max(1,startIds().length)))} Guthaben für ${startIds().length} Mitglieder</span></span>${CHEV}</button></div>
   <div class="gh">Kontostände der Mitglieder</div>
   <div class="grp">${ms.map(m=>{const x=b.r[m.id];const s=x.saldo;return `<button class="row ind" data-acct="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${lastPay(m.id)}</span></span>
     <span class="v num" style="color:${s>0.004?"var(--red)":s<-0.004?"var(--green)":"var(--ink2)"}">${s>0.004?chf2(s):s<-0.004?"+"+chf2(-s):"✓ 0"}</span>${CHEV}</button>`;}).join("")}</div>
-  <p class="gf">Saldo = verloren + Anteil Ausgaben seit ${fdate(rankFrom())} − einbezahlt. Rot = muss noch einzahlen · grün = Guthaben. Antippen für Details und Einzahlungen.</p>
+  <p class="gf">Saldo = verloren + Anteil Ausgaben seit ${fdate(rankFrom())} − einbezahlt − Anteil ursprünglicher Kontostand. Rot = muss noch einzahlen · grün = Guthaben. Antippen für Details und Einzahlungen.</p>
   <div class="tools" style="margin:2px 0 4px"><button data-act="newpay">＋ Einzahlung erfassen</button><button data-act="newexp">＋ Ausgabe erfassen</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
     <button class="row" data-act="payments"><span class="g t">Einzahlungen</span><span class="v v2">${S.payments.length} · ${chf2(b.paid)}</span>${CHEV}</button>
-    <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length} · ${chf2(b.exp)}</span>${CHEV}</button>
-    <button class="row" data-act="cfg"><span class="g"><span class="t">Ausgangswert Bankkonto</span><span class="s">${chf2(S.config.startBalance)} per ${fdate(S.config.startDate)}</span></span>${CHEV}</button></div>
+    <button class="row" data-act="expenses"><span class="g t">Ausgaben</span><span class="v v2">${S.expenses.length} · ${chf2(b.exp)}</span>${CHEV}</button></div>
   <div class="gh">Archiv</div>
   <div class="grp"><button class="row" data-act="archimp"><span class="g"><span class="t">📜 Archiv importieren</span><span class="s">${S.games.some(g=>g.arch)?S.games.filter(g=>g.arch).length+" Einträge importiert":"Datei «archiv.json» der früheren Register wählen"}</span></span>${CHEV}</button></div>
 
@@ -715,6 +716,7 @@ function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id
     <div class="grp">
       <div class="row"><span class="g"><span class="t">+ verloren</span><span class="s">seit ${fdate(rankFrom())} (aktuelle Periode)</span></span><span class="v num">${chf2(x.lost)}</span></div>
       <div class="row"><span class="g"><span class="t">+ Anteil Ausgaben</span><span class="s">${x.exps.length?x.exps.length+" Ausgabe"+(x.exps.length>1?"n":"")+" seit "+fdate(rankFrom()):"keine seit "+fdate(rankFrom())}</span></span><span class="v num">${chf2(x.exp)}</span></div>
+      ${x.start?`<div class="row"><span class="g"><span class="t">− Anteil ursprünglicher Kontostand</span><span class="s">${chf2(S.config.startBalance)} ÷ ${startIds().length} · Guthaben</span></span><span class="v num">${chf2(x.start)}</span></div>`:""}
       <button class="row" id="acPaid"><span class="g"><span class="t">− einbezahlt</span><span class="s" style="color:var(--tint)">antippen zum Anpassen oder auf 0 setzen</span></span><span class="v num">${chf2(x.paid)}</span>${CHEV}</button>
       <div class="row"><span class="g t"><b>= Saldo</b></span><span class="v num"><b>${chf2(x.saldo)}</b></span></div></div>
     ${x.exps.length?`<div class="gh">Anteil an Ausgaben</div><div class="grp">${[...x.exps].sort((a,b)=>b.e.date.localeCompare(a.e.date)).map(s=>`<button class="row" data-ee="${s.e.id}"><span class="g"><span class="t">${esc(s.e.title||s.e.text)}</span><span class="s">${fdate(s.e.date)} · ${chf2(s.e.amount)} ÷ ${s.n}</span></span><span class="v num">${chf2(s.sh)}</span>${CHEV}</button>`).join("")}</div>`:""}
@@ -744,6 +746,8 @@ function paidAdjust(id){const m=byId(id);const cur=balances().r[id].paid;
 // offen>0: Spieler schulden der Kasse etwas · offen<0: Spieler haben Guthaben
 const playersLbl=b=>b.offen>0.004?"Offene Beträge der Spieler":"Guthaben der Spieler";
 const playersAmt=b=>Math.abs(b.offen);
+// Ursprünglicher Kontostand: zu gleichen Teilen als Guthaben an die Mitglieder (Standard: alle aktiven)
+const startIds=()=>(S.config.startSplit||S.members.filter(m=>m.active&&!m.ex).map(m=>m.id)).filter(id=>byId(id));
 // Wer trägt eine Ausgabe? Gespeicherte Auswahl, sonst alle, die am Datum aktiv waren (ohne Passive und Ehemalige)
 const activeOn=(m,d)=>!m.ex&&(m.active||(m.passiveSince&&m.passiveSince>d));
 const expShare=e=>{const ids=(e.split||S.members.filter(m=>activeOn(m,e.date)).map(m=>m.id)).filter(id=>byId(id));return ids;};
@@ -754,7 +758,8 @@ function balances(){
   S.payments.forEach(p=>{if(r[p.member])r[p.member].paid+=p.amount;});
   // Ausgaben ab Periodenbeginn werden zu gleichen Teilen auf die beteiligten Mitglieder verteilt und belasten deren Saldo
   S.expenses.forEach(e=>{if(e.date<rankFrom())return;const ids=expShare(e);if(!ids.length)return;const sh=e.amount/ids.length;ids.forEach(id=>{if(r[id]){r[id].exp+=sh;r[id].exps.push({e,sh:r2(sh),n:ids.length});}});});
-  Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.exp=r2(x.exp);x.saldo=r2(x.lost+x.exp-x.paid);});
+  const sids=startIds();sids.forEach(id=>{if(r[id])r[id].start=(S.config.startBalance||0)/sids.length;});
+  Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.exp=r2(x.exp);x.start=r2(x.start||0);x.saldo=r2(x.lost+x.exp-x.paid-x.start);});
   const paid=r2(S.payments.filter(p=>p.kind!=="korr").reduce((s,p)=>s+p.amount,0)),exp=r2(S.expenses.reduce((s,e)=>s+e.amount,0));
   const kasse=r2(S.config.startBalance+paid-exp),offen=r2(Object.values(r).reduce((s,x)=>s+x.saldo,0));
   return {r,paid,exp,kasse,offen,free:r2(kasse+offen)};
@@ -961,7 +966,7 @@ more(){
     <div class="row"><span class="g t">Kontostand Bank (aktuell)</span><span class="v num">${chf2(b.kasse)}</span></div>
     <div class="row"><span class="g t">${playersLbl(b)}</span><span class="v num" style="color:${b.offen>0.004?"var(--red)":"var(--green)"}">${chf2(playersAmt(b))}</span></div>
   </div>
-  <p class="gf">Kontostand Bank = Ausgangswert + alle erfassten Einzahlungen − Ausgaben. Jede Einzahlung erhöht ihn. Ausgaben werden zu gleichen Teilen auf die beteiligten Mitglieder verteilt und von ihrem Saldo abgezogen.</p>
+  <p class="gf">Kontostand Bank = ursprünglicher Kontostand + alle erfassten Einzahlungen − Ausgaben. Jede Einzahlung erhöht ihn. Ausgaben werden zu gleichen Teilen auf die beteiligten Mitglieder verteilt und von ihrem Saldo abgezogen.</p>
   <div class="gh">Offene Beträge</div>
   <div class="grp">${owe.length?owe.map(x=>canAdmin()?`<button class="row ind" data-acct="${x.m.id}">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span>${CHEV}</button>`:`<div class="row ind">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span></div>`).join(""):`<div class="row"><span class="g t" style="color:var(--ink2)">Alle haben genug einbezahlt 👍</span></div>`}</div>
   ${canAdmin()?"":`<p class="gf">Einzahlungen und Kontostände führen die Admins (Stivo, Hatsch, Fare).</p>`}
@@ -1136,7 +1141,7 @@ function openPlayer(id){
     <div class="gh">Kasse</div><div class="grp">
       <div class="row"><span class="g t">${bal.saldo>0?"Muss noch einzahlen":"Guthaben"}</span><span class="v num" style="color:${bal.saldo>0?"var(--red)":"var(--green)"}">${chf2(Math.abs(bal.saldo))}</span></div>
       ${canAdmin()?`<button class="row" data-pay="${id}"><span class="g t" style="color:var(--tint)">Einzahlung erfassen</span></button>`:""}</div>
-    <p class="gf">Verloren ${chf2(bal.lost)} + Anteil Ausgaben ${chf2(bal.exp)} − einbezahlt ${chf2(bal.paid)}</p>`});
+    <p class="gf">Verloren ${chf2(bal.lost)} + Anteil Ausgaben ${chf2(bal.exp)} − einbezahlt ${chf2(bal.paid)}${bal.start?" − Anteil ursprünglicher Kontostand "+chf2(bal.start):""}</p>`});
 }
 function editMember(id){
   const m=id?byId(id):{id:uid("m"),name:"",active:true,carry:0};
@@ -1226,12 +1231,20 @@ function listExpenses(){
 }
 
 /* ---- Einstellungen / Export ---- */
-function editCfg(){
-  sheet({title:"Kontostand",right:"Sichern",onRight:()=>{S.config.startBalance=parseFloat($("#cB").value.replace(",","."))||0;S.config.startDate=$("#cD").value;closeSheet();save();toast("Gesichert ✓");},body:`
+function editCfg(){const cur=startIds();
+  const d=sheet({title:"Ursprünglicher Kontostand",right:"Sichern",onRight:()=>{const ids=[...d.querySelectorAll(".esp.on")].map(b=>b.dataset.sp);if(!ids.length){toast("Mindestens ein Mitglied wählen");return;}
+    S.config.startBalance=r2(parseFloat(String($("#cB").value).replace(",","."))||0);S.config.startDate=$("#cD").value||S.config.startDate;
+    const def=S.members.filter(m=>m.active&&!m.ex).map(m=>m.id);if(ids.length===def.length&&ids.every(i=>def.includes(i)))delete S.config.startSplit;else S.config.startSplit=ids;
+    closeSheet();save();toast("Gesichert ✓");},body:`
     <div class="grp" style="margin-top:6px">
-      <label class="row"><span class="t">Kontostand</span><input class="in" id="cB" inputmode="decimal" value="${S.config.startBalance}"></label>
-      <label class="row"><span class="t">per Datum</span><input class="in" type="date" id="cD" value="${S.config.startDate}"></label>
-    </div><p class="gf">Ausgangswert des Bankkontos: Kontostand Bank = Ausgangswert + Einzahlungen − Ausgaben. Mit der aktuellen Periode (Datum oben im Admin-Bereich) hat dieser Wert nichts zu tun.</p>`});
+      <label class="row"><span class="t">Kontostand CHF</span><input class="in" id="cB" inputmode="decimal" value="${S.config.startBalance}"></label>
+      <label class="row"><span class="t">per Datum</span><input class="in" type="date" id="cD" value="${S.config.startDate}"></label></div>
+    <p class="gf">Kontostand auf der Bank, bevor die aktuellen Einträge gemacht wurden. Kontostand Bank (aktuell) = dieser Wert + Einzahlungen − Ausgaben.</p>
+    <div class="gh">Als Guthaben verteilt auf</div>
+    <div class="espw">${S.members.filter(m=>!m.ex||cur.includes(m.id)).map(m=>`<button class="esp ${cur.includes(m.id)?"on":""}" data-sp="${m.id}">${esc(m.name)}</button>`).join("")}</div>
+    <p class="gf" id="cShare"></p>`});
+  const upd=()=>{const n=d.querySelectorAll(".esp.on").length,v=parseFloat(String($("#cB").value).replace(",","."))||0;d.querySelector("#cShare").textContent=n?`Je ${chf2(r2(v/n))} Guthaben pro Person (${n} Mitglieder).`:"⚠️ Niemand gewählt";};
+  d.querySelectorAll(".esp").forEach(b=>b.onclick=()=>{b.classList.toggle("on");upd();});d.querySelector("#cB").oninput=upd;upd();
 }
 function editSync(){
   sheet({title:"Online-Sync",right:"Verbinden",onRight:()=>{
@@ -1837,7 +1850,7 @@ function diffLog0(a,b){const L=[];
   L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.title||e.text} ${cf(e.amount)} am ${fdate(e.date)}, verteilt auf ${expShare(e).length} (${expShare(e).map(nmL).join(", ")})${e.items&&e.items.length>1?" ("+e.items.map(i=>i.t+" "+cf(i.a)).join(", ")+")":""}`,(x,y)=>{const c=[];if(JSON.stringify(x.items||[])!==JSON.stringify(y.items||[])&&x.items)c.push("Positionen geändert");if(JSON.stringify(x.split||null)!==JSON.stringify(y.split||null))c.push(`Verteilt auf ${expShare(y).map(nmL).join(", ")}`);if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");return c;}));
   const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
-      const lbl={rankFrom:`Aktuelle Periode gilt ab ${fdate(v||"2022-08-01")}`,startBalance:`Kontostand → ${cf(+v||0)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
+      const fdS=x=>typeof x==="string"&&x?fdate(x):"–";const lbl={rankFrom:`Aktuelle Periode gilt ab ${fdS(v||"2022-08-01")}`,startBalance:`Ursprünglicher Kontostand → ${cf(+v||0)}`,startSplit:`Ursprünglicher Kontostand verteilt auf ${Array.isArray(v)?v.map(nmL).join(", "):"alle aktiven Mitglieder"}`,startDate:`Ursprünglicher Kontostand per ${fdS(v)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
       L.push({k:"Einstellung",t:lbl||`Einstellung «${k}» geändert`});}});
   if(a.tafel&&b.tafel&&(a.tafel.strichPreis||2)!==(b.tafel.strichPreis||2))L.push({k:"Einstellung",t:`Strichpreis CHF ${fmt(a.tafel.strichPreis||2)} → CHF ${fmt(b.tafel.strichPreis||2)}`});
   // Stände (laufender Abend auf der Tafel): Spalten, Felder, Penaltys, Ort/Datum. Punkte auf der Z-Tafel werden nicht protokolliert.

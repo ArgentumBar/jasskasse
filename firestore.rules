@@ -13,7 +13,7 @@ service cloud.firestore {
       allow read, create: if signedIn();
       allow update: if isAdmin() || (signedIn()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['payments', 'expenses'])
-        && !request.resource.data.get('config', {}).diff(resource.data.get('config', {})).affectedKeys().hasAny(['startBalance', 'startDate', 'period', 'rankFrom']));
+        && !request.resource.data.get('config', {}).diff(resource.data.get('config', {})).affectedKeys().hasAny(['startBalance', 'startDate', 'period', 'rankFrom', 'startSplit']));
     }
     // Änderungsprotokoll: alle lesen und Einträge anlegen, niemand ändert oder löscht
     match /changelog/{id} {
