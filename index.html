@@ -43,6 +43,9 @@ button{font:inherit;color:inherit}
 .tt{font:700 34px Caveat,cursive;letter-spacing:.5px}
 .prog{height:4px;margin:2px 6px 0;border-radius:2px;background:rgba(244,241,232,.12);overflow:hidden}
 .prog i{display:block;height:100%;background:rgba(244,241,232,.7)}
+/* Tafel: kein Text markieren, kein iOS-Menü (Kopieren/Nachschlagen), kein Zoom durch Doppeltippen */
+.slate,.slate *,.wrm,.wrm *,.ttabs,.ttabs *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
+.slate,.wrm{touch-action:manipulation}
 .vlbtn{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:12px 14px;margin:18px 0 6px;text-align:left;font-size:22px}
 .vlbtn .g{flex:1;display:flex;flex-direction:column}.vlbtn b{font-size:16px}.vlbtn small{font-size:12.5px;color:var(--ink2)}
 .vlhead h2{margin:8px 0 0;font-size:22px}.vlhead .lsub{margin-top:2px}
@@ -606,7 +609,7 @@ function migrateAdmin(){if(!IS_ADMIN)return false;let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="4.5";let NEW_VERSION=null;
+const APP_VERSION="4.5.1";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1459,6 +1462,9 @@ function drawTafel(){
   <p class="gf">Match 1 · Kontermatch 2 (einfach, zweifach, dreifach: nur die Punkte zählen mehr) · Berg bei ${fmt(tf.target/2)} 1 · zuerst ${fmt(tf.target)} 2 · mehr Breaks (B, unten links) +1. Jeder Spieler zahlt pro Strich des Gegnerteams. ${FB?"Die Tafel ist live für alle sichtbar.":""}</p>${verlauf}`;}
 // Schreibmodus: nur die Tafel, bildschirmfüllend. Alles andere bleibt im normalen Modus.
 let writeMode=false;const TARGETS=[1000,2000,2500,3000,4000];
+// Langes Drücken auf der Tafel öffnet kein Kontextmenü
+document.addEventListener("contextmenu",e=>{if(e.target.closest(".slate,.wrm"))e.preventDefault();});
+document.addEventListener("selectstart",e=>{if(e.target.closest&&e.target.closest(".slate,.wrm"))e.preventDefault();});
 function drawWrite(tf){const done=tafelDone(tf)&&tf.teams.every(t=>t.players.length);
   return `<div class="wrm">
   <div class="wmbar"><button class="wx" data-tool="wexit">✕ Fertig</button>
