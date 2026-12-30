@@ -468,7 +468,7 @@ input[type=date].in{min-height:22px}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:600;background:var(--card);color:var(--tint);margin-top:10px}
 .btn.d{color:var(--red)}
 .btn.p{background:var(--tint);color:#fff}
-.alert{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;padding:10px 10px calc(10px + env(safe-area-inset-bottom));justify-content:center;animation:fade .2s}
+.alert{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;padding:10px 10px calc(10px + env(safe-area-inset-bottom));justify-content:center;animation:fade .2s}
 .alert>div{width:100%;max-width:440px;animation:up .25s}
 .alert .box{background:var(--card);border-radius:14px;overflow:hidden;text-align:center}
 .alert p{margin:0;padding:18px 18px 16px;font-size:15px;line-height:1.4;color:var(--ink2);border-bottom:.5px solid var(--sep)}
@@ -556,7 +556,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.8.2";let NEW_VERSION=null;
+const APP_VERSION="3.8.3";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -1492,11 +1492,18 @@ function pickFiles(multiple,cb){const i=document.createElement("input");i.type="
 async function openPhoto(cat,id){
   const meta=(photoCache[cat]||[]).find(p=>p.id===id)||{};
   const d=document.createElement("div");d.className="viewer";
-  d.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>${esc(meta.by||"")}${meta.at?" · "+new Date(meta.at).toLocaleDateString("de-CH"):""}</span>${meta.by===myName()?'<button data-del style="color:#ff6b61">Löschen</button>':"<span></span>"}</div>
+  d.innerHTML=`<div class="vtop"><button data-x>Schliessen</button><span>${esc(meta.by||"")}${meta.at?" · "+new Date(meta.at).toLocaleDateString("de-CH"):""}</span>${(meta.by===myName()||IS_ADMIN||!ME)?'<button data-del style="color:#ff6b61">Löschen</button>':"<span></span>"}</div>
     <div class="vimg"><img src="${meta.thumb||""}" alt="Foto"></div>${meta.caption?`<div class="vcap">${esc(meta.caption)}</div>`:""}
     ${cat==="res"?'<div class="vbar"><button data-rec>📋 Als Resultat erfassen</button></div>':""}`;
   d.querySelector("[data-x]").onclick=()=>d.remove();
-  const del=d.querySelector("[data-del]");if(del)del.onclick=()=>ask("Dieses Foto löschen?","Löschen",async()=>{const {fs,db}=FB;await fs.deleteDoc(fs.doc(db,"photos_"+cat,id));await fs.deleteDoc(fs.doc(db,"photofull",id)).catch(()=>{});d.remove();toast("Gelöscht");});
+  // Löschen: eigene Fotos, Admins alle. Bestätigung liegt über der Bildansicht.
+  const del=d.querySelector("[data-del]");if(del)del.onclick=()=>{const used=S.games.filter(g=>g.photo===id);
+    ask(`Dieses Foto löschen?${used.length?`\nEs gehört zum Abend ${used.map(g=>g.place+" ("+fdate(g.date)+")").join(", ")}. Dort ist es danach nicht mehr sichtbar, die Resultate bleiben.`:"\nDas lässt sich nicht rückgängig machen."}`,"Foto löschen",async()=>{
+      if(!online()){toast("Löschen geht nur online");return;}
+      try{const {fs,db}=FB;await fs.deleteDoc(fs.doc(db,"photos_"+cat,id));}catch(e){console.warn(e);toast("Löschen fehlgeschlagen");return;}
+      try{const {fs,db}=FB;await fs.deleteDoc(fs.doc(db,"photofull",id));}catch(e){}
+      photoCache[cat]=(photoCache[cat]||[]).filter(p=>p.id!==id);delete stPhotoMem[id];try{localStorage.removeItem("jaka_fd_"+id);}catch(e){}
+      d.remove();render();toast("Foto gelöscht");});};
   const rec=d.querySelector("[data-rec]");if(rec)rec.onclick=()=>{d.remove();resultSheet(id);};
   document.body.appendChild(d);
   try{const {fs,db}=FB;const s=await fs.getDoc(fs.doc(db,"photofull",id));if(s.exists())d.querySelector(".vimg img").src=s.data().data;}catch(e){}}
