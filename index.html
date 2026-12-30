@@ -562,7 +562,7 @@ function migrate(){let ch=false;
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9.5";let NEW_VERSION=null;
+const APP_VERSION="3.9.6";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -696,7 +696,7 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="gh">Kontostände der Mitglieder</div>
   <div class="grp">${ms.map(m=>{const x=b.r[m.id];const s=x.saldo;return `<button class="row ind" data-acct="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${lastPay(m.id)}</span></span>
     <span class="v num" style="color:${s>0.004?"var(--red)":s<-0.004?"var(--green)":"var(--ink2)"}">${s>0.004?chf2(s):s<-0.004?"+"+chf2(-s):"✓ 0"}</span>${CHEV}</button>`;}).join("")}</div>
-  <p class="gf">Saldo = Übertrag + verloren seit ${fdate(rankFrom())} − einbezahlt. Rot = muss noch einzahlen · grün = Guthaben. Antippen für Übertrag und Einzahlungen.</p>
+  <p class="gf">Saldo = verloren + Anteil Ausgaben seit ${fdate(rankFrom())} − einbezahlt. Rot = muss noch einzahlen · grün = Guthaben. Antippen für Details und Einzahlungen.</p>
   <div class="tools" style="margin:2px 0 4px"><button data-act="newpay">＋ Einzahlung erfassen</button><button data-act="newexp">＋ Ausgabe erfassen</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
@@ -707,14 +707,12 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="grp"><button class="row" data-act="archimp"><span class="g"><span class="t">📜 Archiv importieren</span><span class="s">${S.games.some(g=>g.arch)?S.games.filter(g=>g.arch).length+" Einträge importiert":"Datei «archiv.json» der früheren Register wählen"}</span></span>${CHEV}</button></div>
 
   ${IS_ADMIN?`<div class="gh">Zugang</div><div class="grp"><button class="row" data-act="admins"><span class="g t">Mitglieder &amp; Admins</span>${CHEV}</button></div>`:""}`;}
-// Konto eines Mitglieds: Übertrag, verloren, einbezahlt, Einzahlungen
+// Konto eines Mitglieds: verloren, Anteil Ausgaben, einbezahlt, Einzahlungen
 function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id];
   const ps=S.payments.filter(p=>p.member===id).sort((a,b)=>b.date.localeCompare(a.date));
-  const d=sheet({title:m.name,left:"Schliessen",right:"Sichern",onRight:()=>{const v=parseFloat(String(d.querySelector("#acC").value).replace(",","."));
-      const nv=isNaN(v)?0:r2(v);if(nv!==(m.carry||0)){byId(id).carry=nv;save();toast("Übertrag gesichert ✓");}closeSheet();},body:`
+  const d=sheet({title:m.name,left:"Schliessen",body:`
     <div class="kpis adk"><div class="kpi main"><b class="num" style="color:${x.saldo>0.004?"var(--red)":"var(--green)"}">${chf2(Math.abs(x.saldo))}</b><span>${x.saldo>0.004?"muss noch einzahlen":"Guthaben"}</span></div></div>
     <div class="grp">
-      <label class="row"><span class="g"><span class="t">Übertrag CHF</span><span class="s">aus der Vorperiode, negativ = Guthaben</span></span><input class="in" id="acC" inputmode="decimal" value="${m.carry||0}" style="max-width:110px"></label>
       <div class="row"><span class="g"><span class="t">+ verloren</span><span class="s">seit ${fdate(rankFrom())} (aktuelle Periode)</span></span><span class="v num">${chf2(x.lost)}</span></div>
       <div class="row"><span class="g"><span class="t">+ Anteil Ausgaben</span><span class="s">${x.exps.length?x.exps.length+" Ausgabe"+(x.exps.length>1?"n":"")+" seit "+fdate(rankFrom()):"keine seit "+fdate(rankFrom())}</span></span><span class="v num">${chf2(x.exp)}</span></div>
       <button class="row" id="acPaid"><span class="g"><span class="t">− einbezahlt</span><span class="s" style="color:var(--tint)">antippen zum Anpassen oder auf 0 setzen</span></span><span class="v num">${chf2(x.paid)}</span>${CHEV}</button>
@@ -756,7 +754,7 @@ function balances(){
   S.payments.forEach(p=>{if(r[p.member])r[p.member].paid+=p.amount;});
   // Ausgaben ab Periodenbeginn werden zu gleichen Teilen auf die beteiligten Mitglieder verteilt und belasten deren Saldo
   S.expenses.forEach(e=>{if(e.date<rankFrom())return;const ids=expShare(e);if(!ids.length)return;const sh=e.amount/ids.length;ids.forEach(id=>{if(r[id]){r[id].exp+=sh;r[id].exps.push({e,sh:r2(sh),n:ids.length});}});});
-  Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.exp=r2(x.exp);x.saldo=r2((x.m.carry||0)+x.lost+x.exp-x.paid);});
+  Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.exp=r2(x.exp);x.saldo=r2(x.lost+x.exp-x.paid);});
   const paid=r2(S.payments.filter(p=>p.kind!=="korr").reduce((s,p)=>s+p.amount,0)),exp=r2(S.expenses.reduce((s,e)=>s+e.amount,0));
   const kasse=r2(S.config.startBalance+paid-exp),offen=r2(Object.values(r).reduce((s,x)=>s+x.saldo,0));
   return {r,paid,exp,kasse,offen,free:r2(kasse+offen)};
@@ -1138,19 +1136,18 @@ function openPlayer(id){
     <div class="gh">Kasse</div><div class="grp">
       <div class="row"><span class="g t">${bal.saldo>0?"Muss noch einzahlen":"Guthaben"}</span><span class="v num" style="color:${bal.saldo>0?"var(--red)":"var(--green)"}">${chf2(Math.abs(bal.saldo))}</span></div>
       ${canAdmin()?`<button class="row" data-pay="${id}"><span class="g t" style="color:var(--tint)">Einzahlung erfassen</span></button>`:""}</div>
-    <p class="gf">Übertrag ${chf2(m.carry||0)} + verloren ${chf2(bal.lost)} + Anteil Ausgaben ${chf2(bal.exp)} − einbezahlt ${chf2(bal.paid)}</p>`});
+    <p class="gf">Verloren ${chf2(bal.lost)} + Anteil Ausgaben ${chf2(bal.exp)} − einbezahlt ${chf2(bal.paid)}</p>`});
 }
 function editMember(id){
   const m=id?byId(id):{id:uid("m"),name:"",active:true,carry:0};
   const d=sheet({title:id?"Spieler":"Neuer Spieler",right:"Sichern",onRight:()=>{
     const name=$("#mN").value.trim();if(!name){toast("Name fehlt");return;}
-    const act=$("#mA").classList.contains("on");const o={id:m.id,name,active:act,carry:canAdmin()?(parseFloat($("#mC").value.replace(",","."))||0):(m.carry||0),passiveSince:act?null:(m.passiveSince||today())};
+    const act=$("#mA").classList.contains("on");const o={id:m.id,name,active:act,passiveSince:act?null:(m.passiveSince||today())};
     if(id)Object.assign(byId(id),o);else S.members.push(o);closeSheet();save();toast("Gesichert ✓");},body:`
     <div class="grp" style="margin-top:6px">
       <label class="row"><span class="t">Name</span><input class="in" id="mN" value="${esc(m.name)}" placeholder="Übername"></label>
       <div class="row"><span class="g t">Aktiv</span><button class="tog ${m.active?"on":""}" id="mA" aria-label="Aktiv"></button></div>
-      <label class="row"><span class="t">Übertrag CHF</span><input class="in" id="mC" inputmode="decimal" value="${m.carry||0}" ${canAdmin()?"":"disabled"}></label>
-    </div><p class="gf">Übertrag aus der Vorperiode; negativ = Guthaben.${canAdmin()?"":" Den Übertrag ändern nur Admins (Stivo, Hatsch, Fare)."}</p>`});
+    </div>`});
   d.querySelector("#mA").onclick=e=>e.currentTarget.classList.toggle("on");
 }
 
@@ -1838,7 +1835,7 @@ function diffLog0(a,b){const L=[];
     const pids=new Set([...Object.keys(x.pen||{}),...Object.keys(y.pen||{})]);pids.forEach(id=>{const p=x.pen?.[id]||0,q=y.pen?.[id]||0;if(p!==q)c.push(`Penalty ${nmL(id)} ${cf(p)} → ${cf(q)}`);});return c;}));
   L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>p.kind==="korr"?`Korrektur «Einbezahlt» ${nmL(p.member)}: ${cf(p.from)} → ${cf(p.to)}${p.note?" · Grund: "+p.note:""}`:`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);if(x.kind==="korr"&&x.to!==y.to)c.push(`Einbezahlt neu ${cf(x.to)} → ${cf(y.to)}`);if((x.note||"")!==(y.note||""))c.push(`Grund «${x.note||"–"}» → «${y.note||"–"}»`);return c;}));
   L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.title||e.text} ${cf(e.amount)} am ${fdate(e.date)}, verteilt auf ${expShare(e).length} (${expShare(e).map(nmL).join(", ")})${e.items&&e.items.length>1?" ("+e.items.map(i=>i.t+" "+cf(i.a)).join(", ")+")":""}`,(x,y)=>{const c=[];if(JSON.stringify(x.items||[])!==JSON.stringify(y.items||[])&&x.items)c.push("Positionen geändert");if(JSON.stringify(x.split||null)!==JSON.stringify(y.split||null))c.push(`Verteilt auf ${expShare(y).map(nmL).join(", ")}`);if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
-  L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");if((x.carry||0)!==(y.carry||0))c.push(`Übertrag ${cf(x.carry)} → ${cf(y.carry)}`);return c;}));
+  L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");return c;}));
   const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
       const lbl={rankFrom:`Aktuelle Periode gilt ab ${fdate(v||"2022-08-01")}`,startBalance:`Kontostand → ${cf(+v||0)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
       L.push({k:"Einstellung",t:lbl||`Einstellung «${k}» geändert`});}});
