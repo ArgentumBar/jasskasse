@@ -559,10 +559,13 @@ function migrate(){let ch=false;
   if(!S.config.mig2){const ren={mitch:"Hatsch",zahner:"Fablis",badolio:"Oli"};
     S.members.forEach(m=>{if(ren[m.id]&&["Mitch","Zahner","Badolio"].includes(m.name))m.name=ren[m.id];});S.config.mig2=true;ch=true;}
   return ch;}
+// mig4: die 8 Einzahlungen vom 1.8.2026 waren Beiträge fürs JaKa Weekend, keine Spielschulden
+const MIG4=["pmy8xstlydzf","pmy8xu7cq43f","pmy8xudu36im","pmy8xumze95k","pmy8xus2cg35","pmy8xv31b3kq","pmy8xv898axq","pmy8xvdt8cej"];
+function migrateAdmin(){if(!IS_ADMIN||S.config.mig4)return false;S.payments.forEach(p=>{if(MIG4.includes(p.id)&&!p.kind)p.kind="beitrag";});S.config.mig4=true;return true;}
 if(migrate())store.set(LS,JSON.stringify(S));
 let FB=null,AUTH=null,ME=null,IS_ADMIN=false;
 /* ============ Versionen: Knopf auf der Rangliste wird aktiv, wenn online eine neuere Version liegt ============ */
-const APP_VERSION="3.9.8";let NEW_VERSION=null;
+const APP_VERSION="3.9.9";let NEW_VERSION=null;
 const verNum=v=>String(v||"0").split(".").map(n=>+n||0).reduce((a,n,i)=>a+n*Math.pow(1000,2-i),0);
 async function checkVersion(){if(sandboxed||location.protocol==="file:")return;
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const j=await r.json();
@@ -624,7 +627,7 @@ async function initFirebase(){
     const ref=fs.doc(db,"jasskasse","main");FB={ref,setDoc:fs.setDoc,fs,db};render();watchChat();
     fs.onSnapshot(ref,snap=>{
       if(!snap.exists()){fs.setDoc(ref,pack());lastSaved=pack();return;}
-      const d=snap.data();KEYS.forEach(k=>{if(d[k])S[k]=d[k];});lastSaved=pack();if(migrate()){fs.setDoc(ref,pack());lastSaved=pack();}
+      const d=snap.data();KEYS.forEach(k=>{if(d[k])S[k]=d[k];});lastSaved=pack();if(migrate()|migrateAdmin()){fs.setDoc(ref,pack());lastSaved=pack();}
       store.set(LS,JSON.stringify(S));setSync(true);render();
     },()=>setSync(false,"Fehler"));
   }catch(e){setSync(false,"Offline");}
@@ -698,7 +701,7 @@ function drawAdmin(){if(!canAdmin()){view="more";return V.more();}
   <div class="gh">Kontostände der Mitglieder</div>
   <div class="grp">${ms.map(m=>{const x=b.r[m.id];const s=x.saldo;return `<button class="row ind" data-acct="${m.id}">${avatar(m.id)}<span class="g"><span class="t">${esc(m.name)}${m.active?"":'<span class="tag">passiv</span>'}</span><span class="s">${lastPay(m.id)}</span></span>
     <span class="v num" style="color:${s>0.004?"var(--red)":s<-0.004?"var(--green)":"var(--ink2)"}">${s>0.004?chf2(s):s<-0.004?"+"+chf2(-s):"✓ 0"}</span>${CHEV}</button>`;}).join("")}</div>
-  <p class="gf">Alles seit ${fdate(rankFrom())}: Saldo = verloren + Anteil Ausgaben − einbezahlt. Rot = muss noch einzahlen · grün = Guthaben. Antippen für Details und Einzahlungen.</p>
+  <p class="gf">Alles seit ${fdate(rankFrom())}: Saldo = verloren (wie Rangliste) − bezahlte Spielschulden (+ verteilte Ausgaben). Rot = muss noch einzahlen · grün = Guthaben. Antippen für Details und Einzahlungen.</p>
   <div class="tools" style="margin:2px 0 4px"><button data-act="newpay">＋ Einzahlung erfassen</button><button data-act="newexp">＋ Ausgabe erfassen</button></div>
   <div class="gh">Kasse</div>
   <div class="grp">
@@ -715,12 +718,12 @@ function memberAccount(id){const m=byId(id);if(!m)return;const x=balances().r[id
     <div class="kpis adk"><div class="kpi main"><b class="num" style="color:${x.saldo>0.004?"var(--red)":"var(--green)"}">${chf2(Math.abs(x.saldo))}</b><span>${x.saldo>0.004?"muss noch einzahlen":"Guthaben"}</span></div></div>
     <div class="grp">
       <div class="row"><span class="g"><span class="t">+ verloren</span><span class="s">seit ${fdate(rankFrom())} (aktuelle Periode)</span></span><span class="v num">${chf2(x.lost)}</span></div>
-      <div class="row"><span class="g"><span class="t">+ Anteil Ausgaben</span><span class="s">${x.exps.length?x.exps.length+" Ausgabe"+(x.exps.length>1?"n":"")+" seit "+fdate(rankFrom()):"keine seit "+fdate(rankFrom())}</span></span><span class="v num">${chf2(x.exp)}</span></div>
-      <button class="row" id="acPaid"><span class="g"><span class="t">− einbezahlt</span><span class="s" style="color:var(--tint)">seit ${fdate(rankFrom())} · antippen zum Anpassen</span></span><span class="v num">${chf2(x.paid)}</span>${CHEV}</button>
+      ${x.exp?`<div class="row"><span class="g"><span class="t">+ Anteil Ausgaben</span><span class="s">${x.exps.length?x.exps.length+" Ausgabe"+(x.exps.length>1?"n":"")+" seit "+fdate(rankFrom()):"keine seit "+fdate(rankFrom())}</span></span><span class="v num">${chf2(x.exp)}</span></div>`:""}
+      <button class="row" id="acPaid"><span class="g"><span class="t">− bezahlte Spielschulden</span><span class="s" style="color:var(--tint)">seit ${fdate(rankFrom())} · antippen zum Anpassen</span></span><span class="v num">${chf2(x.paid)}</span>${CHEV}</button>
       <div class="row"><span class="g t"><b>= Saldo</b></span><span class="v num"><b>${chf2(x.saldo)}</b></span></div></div>
     ${x.exps.length?`<div class="gh">Anteil an Ausgaben</div><div class="grp">${[...x.exps].sort((a,b)=>b.e.date.localeCompare(a.e.date)).map(s=>`<button class="row" data-ee="${s.e.id}"><span class="g"><span class="t">${esc(s.e.title||s.e.text)}</span><span class="s">${fdate(s.e.date)} · ${chf2(s.e.amount)} ÷ ${s.n}</span></span><span class="v num">${chf2(s.sh)}</span>${CHEV}</button>`).join("")}</div>`:""}
     <div class="gh">Einzahlungen &amp; Korrekturen</div>
-    <div class="grp">${ps.length?ps.map(p=>p.kind==="korr"?`<button class="row" data-ep="${p.id}"><span class="g"><span class="t">${fdate(p.date)} · Korrektur</span><span class="s">Einbezahlt ${chf2(p.from)} → ${chf2(p.to)}${p.note?" · "+esc(p.note):""}${p.by?" · "+esc(p.by):""}</span></span><span class="v num v2">${p.amount>0?"+":""}${chf2(p.amount)}</span>${CHEV}</button>`:`<button class="row" data-ep="${p.id}"><span class="g t">${fdate(p.date)}</span><span class="v num">${chf2(p.amount)}</span>${CHEV}</button>`).join(""):'<div class="row"><span class="g t" style="color:var(--ink2)">Noch keine Einzahlungen</span></div>'}</div>
+    <div class="grp">${ps.length?ps.map(p=>p.kind==="korr"?`<button class="row" data-ep="${p.id}"><span class="g"><span class="t">${fdate(p.date)} · Korrektur</span><span class="s">Einbezahlt ${chf2(p.from)} → ${chf2(p.to)}${p.note?" · "+esc(p.note):""}${p.by?" · "+esc(p.by):""}</span></span><span class="v num v2">${p.amount>0?"+":""}${chf2(p.amount)}</span>${CHEV}</button>`:`<button class="row" data-ep="${p.id}"><span class="g"><span class="t">${fdate(p.date)}${p.kind==="beitrag"?' <span class="tag">Beitrag</span>':""}</span>${p.kind==="beitrag"?'<span class="s">zählt nicht für den offenen Betrag</span>':""}</span><span class="v num">${chf2(p.amount)}</span>${CHEV}</button>`).join(""):'<div class="row"><span class="g t" style="color:var(--ink2)">Noch keine Einzahlungen</span></div>'}</div>
     <button class="btn p" id="acPay">＋ Einzahlung erfassen</button>
     ${x.saldo>0.004?`<button class="btn" id="acAll">Offenen Betrag ${chf2(x.saldo)} als bezahlt erfassen</button>`:""}`});
   d.querySelectorAll("[data-ep]").forEach(b=>b.onclick=()=>editPayment(null,b.dataset.ep,()=>memberAccount(id)));
@@ -754,9 +757,9 @@ function balances(){
   S.games.forEach(g=>{if(g.arch||g.date<rankFrom())return;played(g).forEach(([id,a])=>{if(r[id])r[id].lost+=a;});});
   // Einzahlungen, Ausgaben und verloren zählen alle ab «Aktuelle Periode gilt ab»
   const P0=rankFrom(),pays=S.payments.filter(p=>p.date>=P0),exps=S.expenses.filter(e=>e.date>=P0);
-  pays.forEach(p=>{if(r[p.member])r[p.member].paid+=p.amount;});
+  pays.forEach(p=>{if(p.kind!=="beitrag"&&r[p.member])r[p.member].paid+=p.amount;});
   // Ausgaben ab Periodenbeginn werden zu gleichen Teilen auf die beteiligten Mitglieder verteilt und belasten deren Saldo
-  exps.forEach(e=>{const ids=expShare(e);if(!ids.length)return;const sh=e.amount/ids.length;ids.forEach(id=>{if(r[id]){r[id].exp+=sh;r[id].exps.push({e,sh:r2(sh),n:ids.length});}});});
+  exps.forEach(e=>{if(!e.distribute)return;const ids=expShare(e);if(!ids.length)return;const sh=e.amount/ids.length;ids.forEach(id=>{if(r[id]){r[id].exp+=sh;r[id].exps.push({e,sh:r2(sh),n:ids.length});}});});
   Object.values(r).forEach(x=>{x.lost=r2(x.lost);x.paid=r2(x.paid);x.exp=r2(x.exp);x.saldo=r2(x.lost+x.exp-x.paid);});
   const paid=r2(pays.filter(p=>p.kind!=="korr").reduce((s,p)=>s+p.amount,0)),exp=r2(exps.reduce((s,e)=>s+e.amount,0));
   const kasse=r2(S.config.startBalance+paid-exp),offen=r2(Object.values(r).reduce((s,x)=>s+x.saldo,0));
@@ -964,7 +967,7 @@ more(){
     <div class="row"><span class="g t">Kontostand Bank (aktuell)</span><span class="v num">${chf2(b.kasse)}</span></div>
     <div class="row"><span class="g t">${playersLbl(b)}</span><span class="v num" style="color:${b.offen>0.004?"var(--red)":"var(--green)"}">${chf2(playersAmt(b))}</span></div>
   </div>
-  <p class="gf">Kontostand Bank = ursprünglicher Kontostand + Einzahlungen − Ausgaben seit ${fdate(rankFrom())}. Jede Einzahlung erhöht ihn. Ausgaben werden zu gleichen Teilen auf die beteiligten Mitglieder verteilt und von ihrem Saldo abgezogen.</p>
+  <p class="gf">Kontostand Bank = ursprünglicher Kontostand + Einzahlungen − Ausgaben seit ${fdate(rankFrom())}. Jede Einzahlung erhöht ihn. Offen pro Mitglied = verloren laut Rangliste − bezahlte Spielschulden. Beiträge (z.B. Weekend) zählen nur für den Kontostand.</p>
   <div class="gh">Offene Beträge</div>
   <div class="grp">${owe.length?owe.map(x=>canAdmin()?`<button class="row ind" data-acct="${x.m.id}">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span>${CHEV}</button>`:`<div class="row ind">${avatar(x.m.id)}<span class="g t">${esc(x.m.name)}</span><span class="v num" style="color:var(--red)">${chf2(x.saldo)}</span></div>`).join(""):`<div class="row"><span class="g t" style="color:var(--ink2)">Alle haben genug einbezahlt 👍</span></div>`}</div>
   ${canAdmin()?"":`<p class="gf">Einzahlungen und Kontostände führen die Admins (Stivo, Hatsch, Fare).</p>`}
@@ -1173,18 +1176,23 @@ function editPayment(mid,pid,back){if(pid&&(S.payments.find(x=>x.id===pid)||{}).
   const p=pid?S.payments.find(x=>x.id===pid):{id:uid("p"),member:mid||S.members[0].id,date:today(),amount:""};
   const d=sheet({title:pid?"Einzahlung":"Neue Einzahlung",right:"Sichern",onRight:()=>{
     const a=parseFloat($("#pA").value.replace(",","."));if(!a){toast("Betrag fehlt");return;}
-    const o={id:p.id,member:$("#pM").value,date:$("#pD").value,amount:r2(a)};
+    const o={id:p.id,member:$("#pM").value,date:$("#pD").value,amount:r2(a),...(d.querySelector('[data-pk="beitrag"]').classList.contains("on")?{kind:"beitrag"}:{})};
     const i=S.payments.findIndex(x=>x.id===o.id);if(i>=0)S.payments[i]=o;else S.payments.push(o);closeSheet();save();toast("Gesichert ✓");if(back)back();},body:`
     <div class="grp" style="margin-top:6px">
       <label class="row"><span class="t">Spieler</span><select class="in" id="pM" style="direction:rtl">${S.members.filter(m=>!m.ex||m.id===p.member).map(m=>`<option value="${m.id}" ${m.id===p.member?"selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
       <label class="row"><span class="t">Datum</span><input class="in" type="date" id="pD" value="${p.date}"></label>
       <label class="row"><span class="t">Betrag CHF</span><input class="in" id="pA" inputmode="decimal" value="${p.amount}" placeholder="0.00"></label>
-    </div>${pid?'<button class="btn d" id="pDel">Einzahlung löschen</button>':""}`});
+    </div>
+    <div class="gh">Art</div>
+    <div class="espw"><button class="esp ${p.kind!=="beitrag"?"on":""}" data-pk="spiel">🃏 Spielschulden</button><button class="esp ${p.kind==="beitrag"?"on":""}" data-pk="beitrag">🎉 Beitrag (z.B. Weekend)</button></div>
+    <p class="gf" id="pKh"></p>${pid?'<button class="btn d" id="pDel">Einzahlung löschen</button>':""}`});
+  const pkh=()=>{d.querySelector("#pKh").textContent=d.querySelector('[data-pk="beitrag"]').classList.contains("on")?"Beitrag: erhöht nur den Kontostand Bank, der offene Betrag des Mitglieds bleibt gleich.":"Spielschulden: senkt den offenen Betrag des Mitglieds und erhöht den Kontostand Bank.";};
+  d.querySelectorAll("[data-pk]").forEach(b=>b.onclick=()=>{d.querySelectorAll("[data-pk]").forEach(x=>x.classList.toggle("on",x===b));pkh();});pkh();
   const del=d.querySelector("#pDel");if(del)del.onclick=()=>ask(`Einzahlung löschen?\n${nm(p.member)} · ${chf2(p.amount)} am ${fdate(p.date)}\nDer Kontostand Bank sinkt um diesen Betrag.`,"Löschen",()=>{S.payments=S.payments.filter(x=>x.id!==pid);closeSheet();save();toast("Einzahlung gelöscht – im Protokoll");if(back)back();});
 }
 function listPayments(){
   const ps=[...S.payments].sort((a,b)=>b.date.localeCompare(a.date));
-  const d=sheet({title:"Einzahlungen",left:"Fertig",right:"Neu",onRight:()=>editPayment(),body:`<div class="grp" style="margin-top:6px">${ps.map(p=>`<button class="row ind" data-ep="${p.id}">${avatar(p.member)}<span class="g"><span class="t">${esc(nm(p.member))}${p.kind==="korr"?' <span class="tag">Korrektur</span>':""}</span><span class="s">${fdate(p.date)}${p.kind==="korr"?` · ${chf2(p.from)} → ${chf2(p.to)}`:""}${p.date<rankFrom()?" · vor der Periode, zählt nicht":""}</span></span><span class="v num">${chf2(p.amount)}</span>${CHEV}</button>`).join("")}</div>`});
+  const d=sheet({title:"Einzahlungen",left:"Fertig",right:"Neu",onRight:()=>editPayment(),body:`<div class="grp" style="margin-top:6px">${ps.map(p=>`<button class="row ind" data-ep="${p.id}">${avatar(p.member)}<span class="g"><span class="t">${esc(nm(p.member))}${p.kind==="korr"?' <span class="tag">Korrektur</span>':p.kind==="beitrag"?' <span class="tag">Beitrag</span>':""}</span><span class="s">${fdate(p.date)}${p.kind==="korr"?` · ${chf2(p.from)} → ${chf2(p.to)}`:""}${p.date<rankFrom()?" · vor der Periode, zählt nicht":""}</span></span><span class="v num">${chf2(p.amount)}</span>${CHEV}</button>`).join("")}</div>`});
   d.querySelectorAll("[data-ep]").forEach(b=>b.onclick=()=>editPayment(null,b.dataset.ep,listPayments));
 }
 // Ausgabe: Titel + beliebig viele Positionen, Betrag = Summe der Positionen
@@ -1196,8 +1204,9 @@ function editExpense(id){
     const ti=$("#eTi").value.trim();const items=[...d.querySelectorAll(".epos")].map(r=>({t:r.querySelector("[data-et]").value.trim(),a:r2(parseFloat(String(r.querySelector("[data-ea]").value).replace(",","."))||0)})).filter(x=>x.t||x.a);
     if(!ti){toast("Bitte einen Titel eingeben");return;}if(!items.length||!items.some(x=>x.a)){toast("Mindestens eine Position mit Betrag");return;}
     const sum=r2(items.reduce((s,x)=>s+x.a,0));
-    const split=[...d.querySelectorAll(".esp.on")].map(b=>b.dataset.sp);if(!split.length){toast("Mindestens ein Mitglied für die Verteilung wählen");return;}
-    const o={id:e.id,date:$("#eD").value||today(),title:ti,text:ti,items,amount:sum,split};
+    const split=[...d.querySelectorAll(".esp.on")].map(b=>b.dataset.sp);if(d.querySelector("#eDist").classList.contains("on")&&!split.length){toast("Mindestens ein Mitglied für die Verteilung wählen");return;}
+    const dist=d.querySelector("#eDist").classList.contains("on");
+    const o={id:e.id,date:$("#eD").value||today(),title:ti,text:ti,items,amount:sum,...(dist?{distribute:true,split}:{})};
     const i=S.expenses.findIndex(x=>x.id===o.id);if(i>=0)S.expenses[i]=o;else S.expenses.push(o);closeSheet();save();toast(`Ausgabe ${chf2(sum)} gesichert ✓`);},body:`
     <div class="grp" style="margin-top:6px">
       <label class="row"><span class="t">Titel</span><input class="in" id="eTi" value="${esc(title)}" placeholder="z.B. JaKa Weekend 2027" maxlength="80"></label>
@@ -1206,9 +1215,10 @@ function editExpense(id){
     <div class="grp" id="ePos"></div>
     <button class="btn" id="eAdd">＋ Position hinzufügen</button>
     <div class="esum"><span>Total</span><b class="num" id="eSum">CHF 0.00</b></div>
-    <div class="gh">Verteilt auf</div>
+    <div class="grp" style="margin-top:14px"><div class="row"><span class="g"><span class="t">Auf Mitglieder verteilen</span><span class="s">Anteil wird zum offenen Betrag addiert</span></span><button class="tog ${e.distribute?"on":""}" id="eDist" aria-label="Auf Mitglieder verteilen"></button></div></div>
+    <div id="eSplit" style="display:${e.distribute?"block":"none"}"><div class="gh">Verteilt auf</div>
     <div class="espw">${S.members.filter(m=>!m.ex||(e.split||[]).includes(m.id)).map(m=>`<button class="esp ${(e.split?e.split.includes(m.id):activeOn(m,e.date))?"on":""}" data-sp="${m.id}">${esc(m.name)}</button>`).join("")}</div>
-    <p class="gf" id="eShare"></p>
+    <p class="gf" id="eShare"></p></div>
     ${id?'<button class="btn d" id="eDel">Ausgabe löschen</button>':""}`});
   const box=d.querySelector("#ePos");
   const row=(x={t:"",a:""})=>{const r=document.createElement("div");r.className="row epos";
@@ -1218,13 +1228,14 @@ function editExpense(id){
   const upd=()=>{const s=[...box.querySelectorAll("[data-ea]")].reduce((s,i)=>s+(parseFloat(String(i.value).replace(",","."))||0),0);d.querySelector("#eSum").textContent=chf2(r2(s));
     const n=d.querySelectorAll(".esp.on").length,dt=d.querySelector("#eD").value||today();d.querySelector("#eShare").innerHTML=n?`Je ${chf2(r2(s/n))} pro Person (${n} Mitglieder) – wird vom Saldo abgezogen.${dt<rankFrom()?" ⚠️ Datum liegt vor der aktuellen Periode – zählt nicht für die Saldi.":""}`:"⚠️ Niemand gewählt";};
   d.querySelectorAll(".esp").forEach(b=>b.onclick=()=>{b.classList.toggle("on");upd();});d.querySelector("#eD").onchange=upd;
+  d.querySelector("#eDist").onclick=ev=>{ev.currentTarget.classList.toggle("on");d.querySelector("#eSplit").style.display=ev.currentTarget.classList.contains("on")?"block":"none";upd();};
   e.items.forEach(x=>row(x));upd();
   d.querySelector("#eAdd").onclick=()=>{row().querySelector("[data-et]").focus();};
   const del=d.querySelector("#eDel");if(del)del.onclick=()=>ask("Ausgabe löschen?","Löschen",()=>{S.expenses=S.expenses.filter(x=>x.id!==id);closeSheet();save();});
 }
 function listExpenses(){
   const es=[...S.expenses].sort((a,b)=>b.date.localeCompare(a.date));
-  const d=sheet({title:"Ausgaben",left:"Fertig",right:"Neu",onRight:()=>editExpense(),body:`<div class="grp" style="margin-top:6px">${es.map(e=>`<button class="row" data-ee="${e.id}"><span class="g"><span class="t">${esc(e.title||e.text)}</span><span class="s">${fdate(e.date)}${e.date<rankFrom()?" · vor der Periode, zählt nicht":""} · ÷${expShare(e).length}${e.items&&e.items.length>1?` · ${e.items.length} Positionen`:e.items&&e.items[0]&&e.items[0].t&&e.items[0].t!==(e.title||e.text)?" · "+esc(e.items[0].t):""}</span></span><span class="v num">${chf2(e.amount)}</span>${CHEV}</button>`).join("")||'<div class="row"><span class="g s">Keine Ausgaben</span></div>'}</div>`});
+  const d=sheet({title:"Ausgaben",left:"Fertig",right:"Neu",onRight:()=>editExpense(),body:`<div class="grp" style="margin-top:6px">${es.map(e=>`<button class="row" data-ee="${e.id}"><span class="g"><span class="t">${esc(e.title||e.text)}</span><span class="s">${fdate(e.date)}${e.date<rankFrom()?" · vor der Periode, zählt nicht":""}${e.distribute?" · verteilt ÷"+expShare(e).length:""}${e.items&&e.items.length>1?` · ${e.items.length} Positionen`:e.items&&e.items[0]&&e.items[0].t&&e.items[0].t!==(e.title||e.text)?" · "+esc(e.items[0].t):""}</span></span><span class="v num">${chf2(e.amount)}</span>${CHEV}</button>`).join("")||'<div class="row"><span class="g s">Keine Ausgaben</span></div>'}</div>`});
   d.querySelectorAll("[data-ee]").forEach(b=>b.onclick=()=>editExpense(b.dataset.ee));
 }
 
@@ -1836,8 +1847,8 @@ function diffLog0(a,b){const L=[];
     if(x.place!==y.place)c.push(`Ort ${x.place} → ${y.place}`);if((x.photo||"")!==(y.photo||""))c.push(y.photo?(x.photo?"Tafel-Foto ersetzt":"Tafel-Foto hinzugefügt"):"Tafel-Foto entfernt");if((x.pics||[]).length!==(y.pics||[]).length)c.push(`Bilder vom Abend ${(x.pics||[]).length} → ${(y.pics||[]).length}`);if((x.note||"")!==(y.note||""))c.push(y.note?`Notiz: «${String(y.note).slice(0,120)}»`:"Notiz gelöscht");if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);
     const ids=new Set([...Object.keys(x.amounts||{}),...Object.keys(y.amounts||{})]);ids.forEach(id=>{const p=x.amounts?.[id],q=y.amounts?.[id];if(p!==q)c.push(`${nmL(id)} ${p==null?"–":cf(p)} → ${q==null?"–":cf(q)}`);});
     const pids=new Set([...Object.keys(x.pen||{}),...Object.keys(y.pen||{})]);pids.forEach(id=>{const p=x.pen?.[id]||0,q=y.pen?.[id]||0;if(p!==q)c.push(`Penalty ${nmL(id)} ${cf(p)} → ${cf(q)}`);});return c;}));
-  L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>p.kind==="korr"?`Korrektur «Einbezahlt» ${nmL(p.member)}: ${cf(p.from)} → ${cf(p.to)}${p.note?" · Grund: "+p.note:""}`:`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);if(x.kind==="korr"&&x.to!==y.to)c.push(`Einbezahlt neu ${cf(x.to)} → ${cf(y.to)}`);if((x.note||"")!==(y.note||""))c.push(`Grund «${x.note||"–"}» → «${y.note||"–"}»`);return c;}));
-  L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.title||e.text} ${cf(e.amount)} am ${fdate(e.date)}, verteilt auf ${expShare(e).length} (${expShare(e).map(nmL).join(", ")})${e.items&&e.items.length>1?" ("+e.items.map(i=>i.t+" "+cf(i.a)).join(", ")+")":""}`,(x,y)=>{const c=[];if(JSON.stringify(x.items||[])!==JSON.stringify(y.items||[])&&x.items)c.push("Positionen geändert");if(JSON.stringify(x.split||null)!==JSON.stringify(y.split||null))c.push(`Verteilt auf ${expShare(y).map(nmL).join(", ")}`);if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
+  L.push(...diffById(a.payments,b.payments,"Einzahlung",p=>p.kind==="beitrag"?`Beitrag ${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`:p.kind==="korr"?`Korrektur «Einbezahlt» ${nmL(p.member)}: ${cf(p.from)} → ${cf(p.to)}${p.note?" · Grund: "+p.note:""}`:`${nmL(p.member)} ${cf(p.amount)} am ${fdate(p.date)}`,(x,y)=>{const c=[];if(x.member!==y.member)c.push(`Mitglied ${nmL(x.member)} → ${nmL(y.member)}`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);if(x.kind==="korr"&&x.to!==y.to)c.push(`Einbezahlt neu ${cf(x.to)} → ${cf(y.to)}`);if((x.kind||"")!==(y.kind||"")&&x.kind!=="korr")c.push(y.kind==="beitrag"?"Art → Beitrag":"Art → Spielschulden");if((x.note||"")!==(y.note||""))c.push(`Grund «${x.note||"–"}» → «${y.note||"–"}»`);return c;}));
+  L.push(...diffById(a.expenses,b.expenses,"Ausgabe",e=>`${e.title||e.text} ${cf(e.amount)} am ${fdate(e.date)}${e.distribute?`, verteilt auf ${expShare(e).length} (${expShare(e).map(nmL).join(", ")})`:""}${e.items&&e.items.length>1?" ("+e.items.map(i=>i.t+" "+cf(i.a)).join(", ")+")":""}`,(x,y)=>{const c=[];if(JSON.stringify(x.items||[])!==JSON.stringify(y.items||[])&&x.items)c.push("Positionen geändert");if(!!x.distribute!==!!y.distribute||JSON.stringify(x.split||null)!==JSON.stringify(y.split||null))c.push(y.distribute?`Verteilt auf ${expShare(y).map(nmL).join(", ")}`:"nicht mehr auf Mitglieder verteilt");if(x.text!==y.text)c.push(`Text «${x.text}» → «${y.text}»`);if(x.amount!==y.amount)c.push(`Betrag ${cf(x.amount)} → ${cf(y.amount)}`);if(x.date!==y.date)c.push(`Datum ${fdate(x.date)} → ${fdate(y.date)}`);return c;}));
   L.push(...diffById(a.members,b.members,"Mitglied",m=>m.name,(x,y)=>{const c=[];if(x.name!==y.name)c.push(`Name ${x.name} → ${y.name}`);if(!!x.active!==!!y.active)c.push(y.active?"wieder aktiv":"jetzt passiv");return c;}));
   const ck=new Set([...Object.keys(a.config||{}),...Object.keys(b.config||{})]);ck.forEach(k=>{if(/^mig/.test(k))return;if(JSON.stringify(a.config?.[k])!==JSON.stringify(b.config?.[k])){const v=b.config?.[k];
       const fdS=x=>typeof x==="string"&&x?fdate(x):"–";const lbl={rankFrom:`Aktuelle Periode gilt ab ${fdS(v||"2022-08-01")}`,startBalance:`Ursprünglicher Kontostand → ${cf(+v||0)}`,startSplit:`Ursprünglicher Kontostand verteilt auf ${Array.isArray(v)?v.map(nmL).join(", "):"alle aktiven Mitglieder"}`,startDate:`Ursprünglicher Kontostand per ${fdS(v)}`,target:`Standard-Zielpunktzahl → ${fmt(+v||3000)}`,smoke:`Raucher-Meldung beim Berg ${v===false?"aus":"ein"}`,order:`Reihenfolge in den Ständen → ${v==="alpha"?"alphabetisch":"Mitglieder-Liste"}`}[k];
